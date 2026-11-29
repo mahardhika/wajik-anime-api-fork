@@ -86,9 +86,15 @@ export function postRecency(path: string): number {
 
 /**
  * The episode links of a series page, newest first.
+ *
+ * The page also carries links to other series - the sidebar holds
+ * the episodes that just aired everywhere - and those are newer than
+ * the episodes of this series. So only the list of the series itself
+ * is read, and the rest of the page is left alone.
  */
 export function episodeLinksOf(document: HTMLElement): string[] {
-  const links = document.querySelectorAll("a[href]");
+  const own = document.querySelectorAll("ul.lcp_catlist a[href]");
+  const links = own.length ? own : document.querySelectorAll("a[href]");
 
   const out: string[] = [];
   const seen = new Set<string>();
