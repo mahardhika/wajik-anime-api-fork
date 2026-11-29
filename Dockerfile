@@ -1,36 +1,32 @@
-# Use the official Node.js 20 Alpine image as a parent image for building
-FROM node:20-alpine AS builder
+# The api is built here and run from the output, so the image carries
+# no typescript and no sources.
+FROM node:22-alpine AS builder
 
-# Set the working directory in the container
 WORKDIR /usr/src/app
 
-# Copy package.json and package-lock.json to the working directory
+# The dependencies first, so a change to the source does not install
+# them again.
 COPY package*.json ./
+RUN npm ci
 
-# Install dependencies
-RUN npm install
-
-# Copy the rest of the application code
 COPY . .
 
-# Build the TypeScript project
+# The build rewrites the path aliases ("@parsers/...") into real
+# paths, so the output runs without a resolver.
 RUN npm run build
 
-# Use a smaller image for the runtime
-FROM node:20-alpine
 
-# Set the working directory in the container
+FROM node:22-alpine
+
 WORKDIR /usr/src/app
 
-# Copy the built application from the builder stage
+ENV NODE_ENV=production
+
 COPY --from=builder /usr/src/app/dist ./dist
 COPY --from=builder /usr/src/app/package*.json ./
 
-# Install only production dependencies
-RUN npm install --only=production
+RUN npm ci --omit=dev && npm cache clean --force
 
-# Expose the port the app runs on
 EXPOSE 3001
 
-# Command to run the application
 CMD ["node", "dist/index.js"]

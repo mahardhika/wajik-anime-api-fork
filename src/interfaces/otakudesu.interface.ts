@@ -15,6 +15,13 @@ export interface ITextBatchCard extends IMainCard {
 
 export interface ITextEpisodeCard extends IMainCard {
   episodeId: string;
+  /**
+   * The day the episode aired, as the page writes it.
+   *
+   * The site prints it next to the link ("11 Agustus,2025"), and
+   * without it the catalogue has no idea when an episode aired.
+   */
+  releaseDate?: string | undefined;
 }
 
 export interface ITextGenreCard extends IMainCard {

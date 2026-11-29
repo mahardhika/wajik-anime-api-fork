@@ -7,3 +7,5 @@ npm-debug.log*
 Thumbs.db
 Desktop.ini
 AGENTS.md
+# the build output is made by the image, not by git
+dist/
