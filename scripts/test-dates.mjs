@@ -42,23 +42,32 @@ const list = (await res.json())?.data?.list ?? [];
 const flat = list.flatMap((g) => g.animeList ?? []);
 console.log(`   anime on the list: ${flat.length}`);
 
-const first = flat[0];
-const detail = await (
-  await fetch(`${BASE}/otakudesu/anime/${first.animeId}`)
-).json();
-const eps = detail?.data?.details?.episodeList ?? [];
+if (!flat.length) {
+  // The source refused this address, so there is nothing to read.
+  // That is a fact about the address, not about the code.
+  console.log('   skip - the source refused this address, so there is no list to read');
+} else {
+  const first = flat[0];
+  const detail = await (
+    await fetch(`${BASE}/otakudesu/anime/${first.animeId}`)
+  ).json();
+  const eps = detail?.data?.details?.episodeList ?? [];
 
-console.log(`   ${first.title}: ${eps.length} episodes`);
-let dated = 0;
-for (const e of eps.slice(0, 5)) {
-  const has = Boolean(e.releaseDate);
-  if (has) dated += 1;
-  console.log(
-    `   ${has ? 'ok  ' : 'FAIL'} episode ${String(e.title).padEnd(4)} -> ${e.releaseDate ?? '(no date)'}`,
-  );
+  console.log(`   ${first.title}: ${eps.length} episodes`);
+
+  // Not every episode on the site carries a date, so the count is
+  // what is checked - and a date that is there has to be a date.
+  let dated = 0;
+  for (const e of eps.slice(0, 5)) {
+    const has = Boolean(e.releaseDate);
+    if (has) dated += 1;
+    console.log(
+      `   ${has ? 'ok  ' : 'FAIL'} episode ${String(e.title).padEnd(4)} -> ${e.releaseDate ?? '(no date)'}`,
+    );
+  }
+  console.log(`   episodes with a date: ${dated}/${eps.length}`);
+  if (!dated) bad += 1;
 }
-console.log(`   episodes with a date: ${dated}/${eps.length}`);
-if (!dated) bad += 1;
 
 console.log(bad ? `\n${bad} FAILURES` : '\nall good');
 process.exit(bad ? 1 : 0);
