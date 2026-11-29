@@ -358,6 +358,22 @@ function readBadges(heading: HTMLElement | null | undefined): {
 /**
  * A watch page: an episode or a film.
  */
+/**
+ * The player of the page.
+ *
+ * The page carries the video in an iframe (ok.ru), so the address of
+ * that iframe is the address that plays. It is kept here so the
+ * catalogue can play the episode in the page, without a tab.
+ */
+export function parseStreamingUrl(document: HTMLElement): string | null {
+  const frame = document.querySelector(
+    "#mainVideoIframe, iframe[src*='ok.ru'], iframe[src*='videoembed']",
+  );
+  const raw = frame?.getAttribute("data-src") ?? frame?.getAttribute("src") ?? null;
+
+  return absoluteUrl(raw);
+}
+
 export function parseDetails(document: HTMLElement, slug: string): T.IDemaDetails {
   const heading = document.querySelector("h1");
 
@@ -394,6 +410,7 @@ export function parseDetails(document: HTMLElement, slug: string): T.IDemaDetail
     // The site names no genre.
     genre: [],
     audio: badges.audio,
+    streamingUrl: parseStreamingUrl(document),
     download: parseDownload(document),
     episodeList: parsePlaylist(document),
     prevEpisode,
@@ -412,6 +429,7 @@ const demaParser = {
   parseDownload,
   parseNeighbours,
   parsePlaylist,
+  parseStreamingUrl,
   parseDetails,
 };
 

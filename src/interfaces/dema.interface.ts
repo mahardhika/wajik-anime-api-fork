@@ -133,6 +133,8 @@ export interface IDemaDetails {
   genre: string[];
   /** "SUB INDO" or "DUB INDO", when the page says. */
   audio: string;
+  /** The address of the player on the page, so it can play in place. */
+  streamingUrl: string | null;
   download: IDemaDownload[];
   /** The episodes of the franchise, as the page lists them. */
   episodeList: IDemaEpisode[];
