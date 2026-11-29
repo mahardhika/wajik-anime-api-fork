@@ -1,4 +1,5 @@
 import errorinCuy from "./errorinCuy.js";
+import { fetchHtml } from "./httpClient.js";
 import sanitizeHtml from "sanitize-html";
 
 export const userAgent =
@@ -19,7 +20,7 @@ export default async function getHTML(
     headers.Refferer = ref.startsWith("http") ? ref : new URL(ref, baseUrl).toString();
   }
 
-  const response = await fetch(url, { headers, redirect: "manual" });
+  const response = await fetchHtml(url, { headers, redirect: "manual" });
 
   if (!response.ok) {
     response.status > 399 ? errorinCuy(response.status) : errorinCuy(404);

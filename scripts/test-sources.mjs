@@ -6,17 +6,39 @@
 const BASE = process.argv[2] ?? 'http://localhost:3111';
 
 let bad = 0;
+let refused = 0;
 
+/**
+ * A source that answers 403 refused this address.
+ *
+ * Some of the sources refuse datacenter addresses and accept others,
+ * so a run from a runner or a build machine is refused where a run
+ * from a home connection is not. That is a fact about the address,
+ * not about the code - and a run with a proxy set (SCRAPER_PROXY_URL)
+ * does not have it.
+ *
+ * So it is reported, and not counted as a failure. What IS counted as
+ * a failure is an answer that is wrong: a 500, or a 200 that holds
+ * nothing, which is what a broken parser looks like.
+ */
 const check = async (label, path, expect = (d) => Boolean(d)) => {
   try {
     const res = await fetch(`${BASE}${path}`);
     const body = await res.json().catch(() => ({}));
-    const ok = res.status === 200 && expect(body?.data ?? body);
+    const data = body?.data ?? body;
+
+    if (res.status === 403) {
+      refused += 1;
+      console.log(`   skip ${label.padEnd(34)} http=403 (this address is refused)`);
+      return data ?? {};
+    }
+
+    const ok = res.status === 200 && expect(data);
 
     if (!ok) bad += 1;
 
     console.log(`   ${ok ? 'ok  ' : 'FAIL'} ${label.padEnd(34)} http=${res.status}`);
-    return body?.data ?? {};
+    return data ?? {};
   } catch (error) {
     bad += 1;
     console.log(`   FAIL ${label.padEnd(34)} ${String(error.message).slice(0, 60)}`);
@@ -87,6 +109,13 @@ console.log('\n=== the new one ===');
     (x) => (x.details?.download?.[0]?.qualityList ?? []).length > 0,
   );
   console.log(`       hosters: ${(d.details?.download?.[0]?.qualityList ?? []).length}`);
+}
+
+if (refused) {
+  console.log(
+    `\n${refused} source(s) refused this address. That is the address, not the code:` +
+      '\nrun it with SCRAPER_PROXY_URL set to reach them.',
+  );
 }
 
 console.log(bad ? `\n${bad} FAILURES` : '\nall good');
