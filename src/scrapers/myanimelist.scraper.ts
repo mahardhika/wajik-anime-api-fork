@@ -23,7 +23,31 @@ const MAL_BASE = "https://myanimelist.net";
 const userAgent =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
-const CACHE_TTL_MS = 60 * 60 * 1000;
+/**
+ * How long an answer is kept.
+ *
+ * The catalogue asks about the same titles over and over, and the
+ * reference does not change its mind, so the answer is kept for
+ * hours rather than minutes.
+ */
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * The pause between two questions.
+ *
+ * The reference is a public site and it is asked about every title
+ * in the catalogue, so the questions are spread out instead of
+ * arriving all at once.
+ */
+const SEARCH_DELAY_MS = 400;
+
+let lastSearchAt = 0;
+
+async function pauseBetweenSearches(): Promise<void> {
+  const wait = SEARCH_DELAY_MS - (Date.now() - lastSearchAt);
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+  lastSearchAt = Date.now();
+}
 
 const cache = new Map<string, { at: number; value: MalSearch }>();
 
@@ -172,6 +196,8 @@ function parseRows(html: string, url: string): MalRow[] {
 }
 
 async function search(title: string): Promise<MalSearch> {
+  await pauseBetweenSearches();
+
   const query = buildQuery(title);
   const url = `${MAL_BASE}/anime.php?q=${encodeURIComponent(query)}&cat=anime`;
 
