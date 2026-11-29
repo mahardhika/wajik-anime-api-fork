@@ -310,6 +310,14 @@ const aniwavesController = {
         }),
       );
 
+      // The address of the player page lives for a short while only,
+      // and the playlist behind it is asked for now - while the episode
+      // is wanted - and not when the catalogue is written.
+      const pageUrl = serverList.find((server) => server.url)?.url ?? null;
+      const playlist = pageUrl
+        ? await aniwavesScraper.resolveStreamUrl(pageUrl)
+        : null;
+
       const details = aniwavesParser.parseDetails(
         document,
         animeId,
@@ -317,6 +325,10 @@ const aniwavesController = {
         serverList,
         episode,
       );
+
+      if (playlist) {
+        details.streamingUrl = playlist;
+      }
 
       const payload = setPayload(res, {
         data: { details },

@@ -143,6 +143,77 @@ const aniwavesScraper = {
   },
 
   /**
+   * The playlist of one episode.
+   *
+   * The site hands out the address of a player page, and that page is
+   * where the episode plays - but the page does not carry the
+   * playlist, it asks a call of its own for it. So the page is read
+   * for the id it holds, and that id is asked about.
+   *
+   * The address of the page lives for a short while only, so this is
+   * done when the episode is wanted, and not when it is stored.
+   *
+   * @param pageUrl the address of the player page
+   * @returns the address of the playlist, or null
+   */
+  async resolveStreamUrl(pageUrl: string): Promise<string | null> {
+    const raw = String(pageUrl ?? "").trim();
+
+    if (!raw) return null;
+
+    let page: HTMLElement;
+
+    try {
+      const response = await fetchHtml(raw, {
+        headers: { "User-Agent": userAgent, Referer: `${baseUrl}/` },
+        redirect: "follow",
+      });
+
+      if (!response.ok) return null;
+
+      page = parse(await response.text(), { parseNoneClosedTags: true });
+    } catch {
+      return null;
+    }
+
+    // The page holds the id of the episode in the element the player
+    // is built on.
+    const id =
+      page.querySelector("#screen")?.getAttribute("data-id") ??
+      page.querySelector("[data-id]")?.getAttribute("data-id") ??
+      null;
+
+    if (!id) return null;
+
+    // The call sits next to the page, so its address is relative to
+    // the page itself.
+    const call = new URL(
+      `getSources?id=${encodeURIComponent(id)}`,
+      raw,
+    );
+
+    try {
+      const response = await fetchHtml(call, {
+        headers: {
+          "User-Agent": userAgent,
+          Accept: "application/json",
+          Referer: `${baseUrl}/`,
+        },
+      });
+
+      if (!response.ok) return null;
+
+      const answer = (await response.json()) as { sources?: string };
+
+      const sources = answer?.sources;
+
+      return typeof sources === "string" && sources.trim() ? sources.trim() : null;
+    } catch {
+      return null;
+    }
+  },
+
+  /**
    * The address of the file behind one server.
    *
    * The call is "/ajax/sources", and it takes the token of the
