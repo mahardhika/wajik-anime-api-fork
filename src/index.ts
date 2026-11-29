@@ -10,6 +10,7 @@ import anoboyRouter from "@routes/anoboy.routes.js";
 import demaRouter from "@routes/dema.routes.js";
 import aniwavesRouter from "@routes/aniwaves.routes.js";
 import shinigamiRouter from "@routes/shinigami.routes.js";
+import atsuRouter from "@routes/atsu.routes.js";
 import myanimelistRouter from "@routes/myanimelist.routes.js";
 import setPayload from "@helpers/setPayload.js";
 import cors from "cors";
@@ -88,6 +89,7 @@ app.use("/anoboy", anoboyRouter);
 app.use("/dema", demaRouter);
 app.use("/aniwaves", aniwavesRouter);
 app.use("/shinigami", shinigamiRouter);
+app.use("/atsu", atsuRouter);
 app.use("/myanimelist", myanimelistRouter);
 
 app.use(errorHandler);

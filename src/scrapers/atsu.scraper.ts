@@ -1,0 +1,89 @@
+/**
+ * atsu.moe: a reading site, read through its own api.
+ *
+ * The api is unversioned - "/api/manga/chapters" and not
+ * "/api/v1/..." - and the versioned one asks for a token that is not
+ * here, so the versioned one is left alone.
+ *
+ * The catalogue is a search engine, so the listing is a search with
+ * an empty word: "*" means everything. The pictures live on a cdn of
+ * the site's own, and the api only gives their path.
+ */
+
+import atsuConfig from "@configs/atsu.config.js";
+import { fetchJson } from "@helpers/fetchJson.js";
+import { userAgent } from "@helpers/getHTML.js";
+import type {
+  IAtsuChapters,
+  IAtsuDocument,
+  IAtsuRead,
+  IAtsuSearch,
+} from "@interfaces/atsu.interface.js";
+
+const { baseUrl } = atsuConfig;
+
+/** How many books are asked for at a time. */
+const PAGE_SIZE = 24;
+
+const atsuScraper = {
+  /**
+   * One answer of the api.
+   *
+   * The request goes through the shared client, so a site that refuses
+   * a datacenter address can be read from one that is accepted.
+   */
+  async ask<T>(path: string): Promise<T> {
+    const url = new URL(path, baseUrl);
+
+    return (await fetchJson(url, {
+      headers: { "User-Agent": userAgent },
+    })) as T;
+  },
+
+  /**
+   * A page of the catalogue.
+   *
+   * The search engine needs a word, and "*" is the word that means
+   * everything - so the listing of the catalogue is a search with that
+   * word, and the page number is the one of the search.
+   */
+  async list(page: number): Promise<IAtsuDocument[]> {
+    const params = new URLSearchParams({
+      q: "*",
+      query_by: "title,englishTitle,otherNames,authors,acronyms",
+      include_fields:
+        "id,title,englishTitle,authors,poster,posterSmall,posterMedium,type,medium,isAdult,status,year,mbRating,popularity,dateAdded",
+      filter_by: "hidden:!=true",
+      page: String(Math.max(1, page)),
+      per_page: String(PAGE_SIZE),
+    });
+
+    const answer = await this.ask<IAtsuSearch>(`/collections/manga/documents/search?${params}`);
+
+    return (answer?.hits ?? []).map((hit) => hit.document).filter(Boolean);
+  },
+
+  /** The chapters of a book. */
+  async chapters(mangaId: string, page: number): Promise<IAtsuChapters> {
+    const params = new URLSearchParams({
+      id: mangaId,
+      filter: "all",
+      sort: "desc",
+      page: String(Math.max(1, page)),
+    });
+
+    return this.ask<IAtsuChapters>(`/api/manga/chapters?${params}`);
+  },
+
+  /** The pages of one chapter. */
+  async pages(mangaId: string, chapterId: string): Promise<IAtsuRead> {
+    const params = new URLSearchParams({
+      mangaId,
+      chapterId,
+    });
+
+    return this.ask<IAtsuRead>(`/api/read/chapter?${params}`);
+  },
+};
+
+export default atsuScraper;
