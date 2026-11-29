@@ -94,6 +94,28 @@ export interface IAnoboyDetails {
   nextEpisode: ITextAnimeCard | null;
 }
 
+export interface IAnoboySeriesEpisode {
+  episodeNumber: string;
+  title: string;
+  postId: number;
+  postSlug: string;
+  /** The path of the post on the site: "/2026/11/black-clover-episode-9/". */
+  postPath: string;
+  airedAt: string | null;
+}
+
+export interface IAnoboySeriesDetail {
+  title: string;
+  seriesSlug: string;
+  kind: "movie" | "episode";
+  poster: string | null;
+  synopsis: string | null;
+  /** The date of the newest episode. */
+  airedAt: string | null;
+  episodeCount: number;
+  episodeList: IAnoboySeriesEpisode[];
+}
+
 export interface IAnoboyListItem {
   title: string;
   animeId: string;

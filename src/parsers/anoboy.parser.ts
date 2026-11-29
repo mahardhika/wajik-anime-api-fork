@@ -283,6 +283,43 @@ const anoboyParser = {
   },
 
   /**
+   * The rows of the airing table, as the table has them.
+   *
+   * The schedule groups them by day, but what a catalogue needs is
+   * the series itself, so the rows are read flat: a title, the day
+   * it airs, the hour, and the link to its newest post.
+   */
+  parseScheduleRows(document: HTMLElement): {
+    title: string;
+    day: string;
+    time: string;
+    href: string;
+  }[] {
+    const table = document.querySelector("#jadwal table") || document.querySelector("table");
+
+    if (!table) return [];
+
+    const rows: { title: string; day: string; time: string; href: string }[] = [];
+
+    for (const row of table.querySelectorAll("tr")) {
+      const cells = row.querySelectorAll("td");
+      if (cells.length < 3) continue;
+
+      const title = cells[0]?.text?.trim() || "";
+      const day = cells[1]?.text?.trim() || "";
+      const time = cells[2]?.text?.trim() || "";
+
+      if (!title || !day) continue;
+
+      const href = cells[0]?.querySelector("a")?.getAttribute("href") || "";
+
+      rows.push({ title, day, time, href });
+    }
+
+    return rows;
+  },
+
+  /**
    * The download list of a post.
    *
    * The page groups the links by hoster, and each group holds one

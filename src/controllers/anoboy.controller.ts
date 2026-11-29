@@ -1,8 +1,14 @@
 import type { Request, Response, NextFunction } from "express";
 import anoboyScraper from "@scrapers/anoboy.scraper.js";
+import anoboyWpScraper from "@scrapers/anoboy-wp.scraper.js";
+import anoboySeriesParser, {
+  episodeLinksOf,
+  postSlugOf,
+} from "@parsers/anoboy-series.parser.js";
 import anoboyParser from "@parsers/anoboy.parser.js";
 import anoboyConfig from "@configs/anoboy.config.js";
 import setPayload from "@helpers/setPayload.js";
+import errorinCuy from "@helpers/errorinCuy.js";
 
 const { baseUrl } = anoboyConfig;
 
@@ -175,6 +181,89 @@ const anoboyController = {
 
       const payload = setPayload(res, {
         data: { episodeList },
+      });
+
+      res.json(payload);
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  /**
+   * The catalogue: the series that are airing, and the films.
+   *
+   * The schedule says which series air and when, the site's api says
+   * which series a post belongs to, and the api also holds the date
+   * of every post - so three requests answer for the whole
+   * catalogue.
+   */
+  async getSeriesList(req: Request, res: Response, next: NextFunction) {
+    try {
+      const scheduleDocument = await anoboyScraper.scrapeDOM("/", baseUrl);
+      const seriesList = anoboySeriesParser.parseSeriesList(scheduleDocument);
+
+      const payload = setPayload(res, {
+        data: { seriesList },
+      });
+
+      res.json(payload);
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  /**
+   * One series: its episodes, and when each of them aired.
+   */
+  async getSeriesDetails(req: Request, res: Response, next: NextFunction) {
+    try {
+      // The path of the series page, as the schedule writes it.
+      const raw = String((req.params as Record<string, string>)[0] ?? "");
+      const seriesPath = `/${decodeURIComponent(raw).replace(/^\/+|\/+$/g, "")}/`;
+
+      // The page of the series: it lists the episodes.
+      const seriesDocument = await anoboyScraper.scrapeDOM(seriesPath, baseUrl);
+
+      const episodePaths = episodeLinksOf(seriesDocument);
+      const newestPath = episodePaths[0];
+
+      if (!newestPath) {
+        errorinCuy(404);
+      }
+
+      // The newest episode says which category the series is, and the
+      // api of the site holds the date of every post in it.
+      const newestSlug = postSlugOf(newestPath);
+      const newestPost = await anoboyWpScraper.scrapePostBySlug(newestSlug);
+
+      const categoryId = newestPost?.categories?.[0];
+
+      if (!categoryId) {
+        errorinCuy(404);
+      }
+
+      const [categories, posts] = await Promise.all([
+        anoboyWpScraper.scrapeCategoriesByIds([categoryId]),
+        anoboyWpScraper.scrapeCategoryPosts(categoryId, 20),
+      ]);
+
+      const category = categories[0];
+
+      // The page of the category, for the poster.
+      const categoryDocument = category?.slug
+        ? await anoboyScraper.scrapeDOM(`/${category.slug}/`, baseUrl).catch(() => null)
+        : null;
+
+      const details = anoboySeriesParser.parseSeriesDetail(
+        seriesDocument,
+        category,
+        posts,
+        categoryDocument,
+        seriesPath
+      );
+
+      const payload = setPayload(res, {
+        data: { details },
       });
 
       res.json(payload);
