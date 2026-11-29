@@ -37,6 +37,15 @@ export default function errorHandler(
   res: Response,
   next: NextFunction,
 ): void {
+  // A failure that is not the caller's fault is written down, so it
+  // can be looked at afterwards: a silent 500 tells nobody anything.
+  if (!(err instanceof ValiError) && !(typeof err?.status === "number" && err.status < 500)) {
+    console.error(
+      `[api] ${req.method} ${req.originalUrl ?? req.url} -> ${String(err?.message ?? err)}`,
+      err?.stack ? String(err.stack).split("\n").slice(1, 4).join(" | ") : "",
+    );
+  }
+
   if (err instanceof ValiError) {
     res.status(400).json(setPayload(res, { message: err.issues[0]?.message }));
 
