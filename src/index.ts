@@ -7,6 +7,7 @@ import samehadakuRouter from "@routes/samehadaku.routes.js";
 import kuramanimeRouter from "@routes/kuramanime.routes.js";
 import oploverzRouter from "@routes/oploverz.routes.js";
 import anoboyRouter from "@routes/anoboy.routes.js";
+import myanimelistRouter from "@routes/myanimelist.routes.js";
 import setPayload from "@helpers/setPayload.js";
 import cors from "cors";
 
@@ -46,6 +47,13 @@ app.get("/", (req, res) => {
       pathParams: [],
       queryParams: [],
     },
+    {
+      method: "GET",
+      path: "/myanimelist",
+      description: "MyAnimeList sebagai rujukan jenis karya",
+      pathParams: [],
+      queryParams: [],
+    },
   ];
 
   res.json(
@@ -60,6 +68,7 @@ app.use("/kuramanime", kuramanimeRouter);
 app.use("/samehadaku", samehadakuRouter);
 app.use("/oploverz", oploverzRouter);
 app.use("/anoboy", anoboyRouter);
+app.use("/myanimelist", myanimelistRouter);
 
 app.use(errorHandler);
 
