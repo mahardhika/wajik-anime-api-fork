@@ -28,6 +28,32 @@ export function absoluteUrl(src: string | null | undefined): string | null {
  * The site addresses a page by its slug, in the "watch" query:
  * "index.php?watch=eps-937-sub".
  */
+/**
+ * The picture that stays.
+ *
+ * The site shows a preview of the video next to every card, and that
+ * preview lives at an address with a short life in it - it is gone in
+ * half a minute, so it is never the picture of a title. The stills
+ * the site keeps, and the ones of the film database, are the ones
+ * that last.
+ *
+ * @param element the element that holds the picture
+ * @returns the address of the picture, or null
+ */
+export function parsePoster(element: HTMLElement | null | undefined): string | null {
+  const images = [...(element?.querySelectorAll("img") ?? [])];
+
+  for (const image of images) {
+    const src = absoluteUrl(image.getAttribute("src") ?? image.getAttribute("data-src"));
+    if (!src) continue;
+    if (src.includes("iv.okcdn.ru/videoPreview")) continue;
+    if (/logo|placeholder|default/i.test(src)) continue;
+    return src;
+  }
+
+  return null;
+}
+
 export function parseWatchSlug(href: string | null | undefined): string {
   const match = (href ?? "").match(/[?&]watch=([^&#]+)/);
 
@@ -139,7 +165,7 @@ export function parseCards(document: HTMLElement, category: string = ""): T.IDem
       franchise: parseFranchiseName(franchise?.text),
       category: kind?.text.trim() || category,
       episodeNumber: parseEpisodeNumber(badge),
-      poster: absoluteUrl(anchor.querySelector("img")?.getAttribute("src")),
+      poster: parsePoster(anchor),
       synopsis: anchor.querySelector("p")?.text.trim() || null,
       url: watchUrl(slug),
     });
@@ -301,7 +327,7 @@ export function parsePlaylist(document: HTMLElement): T.IDemaEpisode[] {
       episodeNumber: number?.[1] ?? "",
       title: anchor.querySelector("h4")?.text.trim() ?? "",
       slug,
-      poster: absoluteUrl(anchor.querySelector("img")?.getAttribute("src")),
+      poster: parsePoster(anchor),
       // The page carries no date of its episodes.
       airedAt: null,
       category: number ? "" : badge,
