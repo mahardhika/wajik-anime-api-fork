@@ -1,5 +1,5 @@
 import type { HTMLElement } from "node-html-parser";
-import { parseAnoboyDate, parseEpisodeNumber } from "@parsers/anoboy.parser.js";
+import { absoluteUrl, parseAnoboyDate, parseEpisodeNumber } from "@parsers/anoboy.parser.js";
 import type { WpCategory, WpPost } from "@scrapers/anoboy-wp.scraper.js";
 
 /**
@@ -23,6 +23,9 @@ export interface IAnoboySeries {
   airingDay: string | null;
   airingTime: string | null;
   kind: "movie" | "episode";
+  /** The date of the newest episode; a film has one of its own. */
+  airedAt: string | null;
+  poster: string | null;
 }
 
 export interface IAnoboySeriesEpisode {
@@ -113,7 +116,15 @@ const anoboySeriesParser = {
    * and the hour, and it links to the page of each series. That
    * table is the answer to "what is airing", and it is one page.
    */
-  parseSeriesList(scheduleDocument: HTMLElement): IAnoboySeries[] {
+  parseSeriesList(
+    scheduleDocument: HTMLElement,
+    movies: {
+      title: string;
+      seriesPath: string;
+      poster: string | null;
+      airedAt: string | null;
+    }[] = [],
+  ): IAnoboySeries[] {
     const table =
       scheduleDocument.querySelector("#jadwal table") ||
       scheduleDocument.querySelector("table");
@@ -145,6 +156,24 @@ const anoboySeriesParser = {
         airingDay: day,
         airingTime: time,
         kind: "episode",
+        airedAt: null,
+        poster: null,
+      });
+    }
+
+    // The films. Each one is a post of its own, so each one is an
+    // entry with a single episode.
+    for (const movie of movies) {
+      if (!movie.seriesPath) continue;
+
+      out.push({
+        title: movie.title,
+        seriesPath: movie.seriesPath,
+        airingDay: null,
+        airingTime: null,
+        kind: "movie",
+        airedAt: movie.airedAt,
+        poster: movie.poster,
       });
     }
 
@@ -174,10 +203,10 @@ const anoboySeriesParser = {
     });
 
     // The poster is the image of the first card of the series page.
-    const poster =
+    const poster = absoluteUrl(
       categoryDocument?.querySelector(".amv img")?.getAttribute("src") ||
-      categoryDocument?.querySelector(".amv img")?.getAttribute("data-src") ||
-      null;
+        categoryDocument?.querySelector(".amv img")?.getAttribute("data-src")
+    );
 
     const heading = seriesDocument.querySelector("h1")?.text?.trim() || "";
 

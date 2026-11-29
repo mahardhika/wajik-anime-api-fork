@@ -66,6 +66,23 @@ export function parseAnoboyDate(raw: string | null | undefined): string | null {
 }
 
 /**
+ * An address the web can load.
+ *
+ * The site writes its images as a path ("/img/upload/..."), and a
+ * path alone is not an address: the reader's browser would ask
+ * their own server for it, and get nothing. So a path is joined to
+ * the site it belongs to.
+ */
+export function absoluteUrl(src: string | null | undefined): string | null {
+  const value = (src ?? "").trim();
+
+  if (!value) return null;
+  if (/^https?:\/\//i.test(value)) return value;
+
+  return `${baseUrl}${value.startsWith("/") ? "" : "/"}${value}`;
+}
+
+/**
  * The episode number in a title.
  *
  *   "Black Clover Season 2 Episode 9" -> "9"
@@ -212,10 +229,10 @@ const anoboyParser = {
         title,
         animeId,
         kind: postKind(title),
-        poster:
+        poster: absoluteUrl(
           card.querySelector("img")?.getAttribute("data-src") ||
-          card.querySelector("img")?.getAttribute("src") ||
-          "",
+            card.querySelector("img")?.getAttribute("src")
+        ),
         // The card carries a day and a time, not a date, so the date
         // has to come from the post itself.
         airedAt: parseAnoboyDate(null) || "",
@@ -383,11 +400,11 @@ const anoboyParser = {
         .querySelector("meta[property='article:published_time']")
         ?.getAttribute("content") || null;
 
-    const poster =
+    const poster = absoluteUrl(
       document.querySelector("meta[property='og:image']")?.getAttribute("content") ||
-      document.querySelector(".thumb img")?.getAttribute("data-src") ||
-      document.querySelector(".thumb img")?.getAttribute("src") ||
-      "";
+        document.querySelector(".thumb img")?.getAttribute("data-src") ||
+        document.querySelector(".thumb img")?.getAttribute("src")
+    );
 
     // The site's structured data holds the post's sections: for a
     // movie they are the genres, and for an episode they are the

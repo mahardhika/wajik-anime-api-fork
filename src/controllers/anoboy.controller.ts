@@ -5,7 +5,7 @@ import anoboySeriesParser, {
   episodeLinksOf,
   postSlugOf,
 } from "@parsers/anoboy-series.parser.js";
-import anoboyParser from "@parsers/anoboy.parser.js";
+import anoboyParser, { parseAnoboyDate } from "@parsers/anoboy.parser.js";
 import anoboyConfig from "@configs/anoboy.config.js";
 import setPayload from "@helpers/setPayload.js";
 import errorinCuy from "@helpers/errorinCuy.js";
@@ -199,8 +199,32 @@ const anoboyController = {
    */
   async getSeriesList(req: Request, res: Response, next: NextFunction) {
     try {
-      const scheduleDocument = await anoboyScraper.scrapeDOM("/", baseUrl);
-      const seriesList = anoboySeriesParser.parseSeriesList(scheduleDocument);
+      const [scheduleDocument, movieDocument, moviePosts] = await Promise.all([
+        anoboyScraper.scrapeDOM("/", baseUrl),
+        anoboyScraper.scrapeDOM("/anime-movie/", baseUrl),
+        anoboyWpScraper.scrapeCategoryPosts(41, 30),
+      ]);
+
+      // The films are listed apart from the series, and each one is a
+      // post of its own. Their posters are on that listing, and their
+      // dates are in the api of the site.
+      const movieCards = anoboyParser.parseList(movieDocument);
+      const dateBySlug = new Map(moviePosts.map((p) => [p.slug, p.date]));
+
+      const movies = movieCards
+        .filter((card) => card.kind === "movie")
+        .map((card) => {
+          const slug = card.animeId.split("/").pop() ?? "";
+
+          return {
+            title: card.title.replace(/^Movie\s+/i, "").trim() || card.title,
+            seriesPath: `/${card.animeId}/`,
+            poster: card.poster,
+            airedAt: parseAnoboyDate(dateBySlug.get(slug) ?? null),
+          };
+        });
+
+      const seriesList = anoboySeriesParser.parseSeriesList(scheduleDocument, movies);
 
       const payload = setPayload(res, {
         data: { seriesList },

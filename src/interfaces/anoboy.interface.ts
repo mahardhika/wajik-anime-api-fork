@@ -40,11 +40,11 @@ export interface IRecentEpisodeCard extends ITextAnimeCard {
   episodeNumber: string;
   /** The date the post went up, which is when the episode aired. */
   airedAt: string;
-  poster: string;
+  poster: string | null;
 }
 
 export interface IRecentMovieCard extends ITextAnimeCard {
-  poster: string;
+  poster: string | null;
   airedAt: string;
 }
 
@@ -81,7 +81,7 @@ export interface IAnoboyDetails {
   animeId: string;
   /** "movie" or "episode" - the site mixes both in one listing. */
   kind: "movie" | "episode";
-  poster: string;
+  poster: string | null;
   synopsis: ISynopsis;
   /** The post's own date, ISO. */
   airedAt: string;
@@ -120,7 +120,7 @@ export interface IAnoboyListItem {
   title: string;
   animeId: string;
   kind: "movie" | "episode";
-  poster: string;
+  poster: string | null;
   airedAt: string;
   episodeNumber: string;
   anoboyUrl?: string | undefined;
