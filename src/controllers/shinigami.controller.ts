@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import shinigamiScraper from "@scrapers/shinigami.scraper.js";
 import shinigamiParser from "@parsers/shinigami.parser.js";
-import shinigamiConfig from "@configs/shinigami.config.js";
+import shinigamiConfig, { shinigamiSite } from "@configs/shinigami.config.js";
 import setPayload from "@helpers/setPayload.js";
 import errorinCuy from "@helpers/errorinCuy.js";
 
@@ -14,7 +14,7 @@ const { baseUrl } = shinigamiConfig;
  * catalogue keeps the newest ones - so the ask is bigger than the
  * keep, and the rest is never stored.
  */
-const CHAPTER_LIMIT = 60;
+const CHAPTER_LIMIT = 12;
 
 const shinigamiController = {
   async getRoot(req: Request, res: Response, next: NextFunction) {
@@ -69,7 +69,7 @@ const shinigamiController = {
         setPayload(res, {
           message: "Berhasil mengambil daftar judul",
           data: {
-            seriesList: raw.map((item) => shinigamiParser.seriesItem(item, baseUrl)),
+            seriesList: raw.map((item) => shinigamiParser.seriesItem(item, shinigamiSite)),
           },
         }),
       );
@@ -94,7 +94,7 @@ const shinigamiController = {
         setPayload(res, {
           message: "Berhasil mengambil detail judul",
           data: {
-            details: shinigamiParser.details(raw, chapters, baseUrl),
+            details: shinigamiParser.details(raw, chapters, shinigamiSite),
           },
         }),
       );

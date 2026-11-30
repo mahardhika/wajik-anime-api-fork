@@ -1,20 +1,25 @@
 /**
  * The catalogue's shape of what atsu.moe hands out.
  *
- * The site says what a book is in its own word - "Manga", "Manhwa" or
- * "Novel" - and that word is followed: a manga is a manga and a
- * manhwa is a manhwa, so the shelves of the catalogue can be filled
- * from what the site itself says.
+ * The site says what a book is in its own word - "Manga", "Manwha",
+ * "OEL" or "Novel" - and that word is followed: a manga is a manga and
+ * a manhwa is a manhwa, so the shelves of the catalogue can be filled
+ * from what the site itself says. A novel is not a comic at all, so it
+ * is not put on a shelf of comics.
  *
  * The pictures are paths, and the cdn of the site holds them, so a
  * picture is the path joined to the cdn. Nothing is downloaded: the
  * browser fetches the picture from the cdn, where it already is.
+ *
+ * The poster is written in two ways by the site - a path with "/static"
+ * in it, and an object with a path in it - so the path is put in one
+ * shape before it is made an address.
  */
 
 import { atsuCdn } from "@configs/atsu.config.js";
 import type {
+  IAtsuBook,
   IAtsuChapter,
-  IAtsuDocument,
   IAtsuPage,
   IAtsuRead,
 } from "@interfaces/atsu.interface.js";
@@ -40,7 +45,50 @@ export function kindForType(type: string | null | undefined): "manga" | "manhwa"
     return "manhwa";
   }
 
+  // An original book of the west is a comic, and the shelves of the
+  // catalogue have two of them - so it shares the shelf of the other
+  // comics that are not japanese.
+  if (word.startsWith("oel") || word.startsWith("ole")) {
+    return "manhwa";
+  }
+
   return "manga";
+}
+
+/** Is this book a comic? A novel is not one. */
+export function isComic(raw: IAtsuBook | null | undefined): boolean {
+  const medium = String(raw?.medium ?? "").trim().toLowerCase();
+
+  if (!medium) return true;
+
+  return medium === "comic" || medium === "manga" || medium === "comics";
+}
+
+/**
+ * The path of the poster, in one shape.
+ *
+ * The search of the site writes "/static/posters/x.jpg" and the page
+ * of a book writes "posters/x.jpg" in an object - and the pictures
+ * live under "/static" of the cdn, so the missing half is added here.
+ */
+function posterPath(raw: IAtsuBook | null | undefined): string | null {
+  const poster = (raw as IAtsuBook | null)?.poster;
+
+  if (poster && typeof poster === "object") {
+    const path = String(poster.image ?? poster.mediumImage ?? poster.largeImage ?? "").trim();
+
+    if (!path) return null;
+
+    return path.startsWith("/") ? path : `/static/${path}`;
+  }
+
+  const path = String(poster ?? (raw as IAtsuBook | null)?.poster ?? "").trim();
+
+  if (!path) return null;
+
+  if (path.startsWith("/")) return path;
+
+  return `/static/${path}`;
 }
 
 /** The absolute address of a picture, or null when there is none. */
@@ -58,36 +106,78 @@ function absolute(path: string | null | undefined): string | null {
   }
 }
 
+/** The genres of a book: the site names them either way. */
+function genresOf(raw: IAtsuBook | null | undefined): string[] {
+  const fromGenres = Array.isArray(raw?.genres)
+    ? raw.genres.map((genre) => String((genre as { name?: string })?.name ?? "").trim())
+    : [];
+
+  const fromTags = Array.isArray(raw?.tags)
+    ? raw.tags.map((tag) => String((tag as { name?: string })?.name ?? tag ?? "").trim())
+    : [];
+
+  return [...new Set([...fromGenres, ...fromTags].filter(Boolean))];
+}
+
+/**
+ * The chapters of a book, newest first.
+ *
+ * The site answers the chapters in the order they were put up, and two
+ * groups of translators can put up a chapter with the same number - so
+ * the order the rail is read in is the number of the chapter, and the
+ * chapters of one number keep the order they came in.
+ */
+export function sortChapters(chapters: IAtsuChapter[] | null | undefined): IAtsuChapter[] {
+  return [...(chapters ?? [])].sort((a, b) => {
+    const an = Number(a?.number ?? 0);
+    const bn = Number(b?.number ?? 0);
+
+    if (an !== bn) return bn - an;
+
+    return Number(b?.index ?? 0) - Number(a?.index ?? 0);
+  });
+}
+
 const atsuParser = {
   /** A card in the catalogue. */
-  seriesItem(raw: IAtsuDocument) {
+  seriesItem(raw: IAtsuBook) {
+    const page = raw as IAtsuBook;
+
     return {
       /** The id of the book is the short string the site knows it by. */
       id: raw?.id ?? "",
       title: String(raw?.title ?? "").trim(),
       alt_title: raw?.englishTitle ?? null,
-      poster: absolute(raw?.poster ?? raw?.posterMedium ?? raw?.posterSmall),
-      description: null,
-      /** The word of the site: "Manga", "Manhwa", "Novel". */
+      poster: absolute(posterPath(raw)),
+      description: raw?.synopsis ?? null,
+      /** The word of the site: "Manga", "Manwha", "OEL". */
       type: raw?.type ?? null,
+      /** "Comic" or "Novel". */
+      medium: raw?.medium ?? null,
       kind: kindForType(raw?.type),
       status: String(raw?.status ?? "").trim() || null,
       year: raw?.year ?? null,
       rating: raw?.mbRating ?? null,
-      authors: raw?.authors ?? [],
+      authors: Array.isArray(raw?.authors)
+        ? raw.authors.map((author) =>
+            String((author as { name?: string })?.name ?? (author as string) ?? "").trim(),
+          )
+        : [],
+      genres: genresOf(raw),
       /** A book that is only for grown readers is not put in the grid. */
       adult: raw?.isAdult === true,
+      total_chapters: page?.totalChapterCount ?? null,
       url: raw?.id ? `https://atsu.moe/manga/${raw.id}` : null,
     };
   },
 
   /** One book, with its chapters. */
-  details(raw: IAtsuDocument, chapters: IAtsuChapter[]) {
+  details(raw: IAtsuBook, chapters: IAtsuChapter[]) {
     const book = this.seriesItem(raw);
 
     return {
       ...book,
-      episodeList: chapters.map((chapter) => ({
+      episodeList: sortChapters(chapters).map((chapter) => ({
         id: chapter?.id ?? "",
         number: chapter?.number ?? null,
         title: chapter?.title ?? null,

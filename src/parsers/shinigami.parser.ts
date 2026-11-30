@@ -62,7 +62,7 @@ function absolute(url: string | null | undefined, base: string): string | null {
 
 const shinigamiParser = {
   /** A card in the listing of the books. */
-  seriesItem(raw: IShinigamiManga, baseUrl: string) {
+  seriesItem(raw: IShinigamiManga, site: string) {
     const title = String(raw?.title ?? "").trim();
 
     return {
@@ -70,8 +70,8 @@ const shinigamiParser = {
       id: raw?.manga_id ?? "",
       title,
       alt_title: raw?.alternative_title ?? null,
-      poster: absolute(raw?.cover_portrait_url, baseUrl),
-      banner: absolute(raw?.cover_image_url, baseUrl),
+      poster: absolute(raw?.cover_portrait_url, site),
+      banner: absolute(raw?.cover_image_url, site),
       description: raw?.description ?? null,
       /** Where the book comes from: "JP", "KR", "CN". */
       country: raw?.country_id ?? null,
@@ -83,13 +83,13 @@ const shinigamiParser = {
       genres: genresOf(raw?.taxonomy),
       latest_chapter_number: raw?.latest_chapter_number ?? null,
       latest_release_date: raw?.latest_chapter_time ?? null,
-      url: raw?.manga_id ? `${baseUrl}/series/${raw.manga_id}` : null,
+      url: raw?.manga_id ? `${site}/series/${raw.manga_id}` : null,
     };
   },
 
   /** One book, with its chapters. */
-  details(raw: IShinigamiManga, chapters: IShinigamiChapter[], baseUrl: string) {
-    const book = this.seriesItem(raw, baseUrl);
+  details(raw: IShinigamiManga, chapters: IShinigamiChapter[], site: string) {
+    const book = this.seriesItem(raw, site);
 
     return {
       ...book,
@@ -98,7 +98,7 @@ const shinigamiParser = {
         number: chapter?.chapter_number ?? null,
         title: chapter?.chapter_title ?? null,
         release_date: chapter?.release_date ?? null,
-        thumbnail: absolute(chapter?.thumbnail_image_url, baseUrl),
+        thumbnail: absolute(chapter?.thumbnail_image_url, site),
       })),
     };
   },

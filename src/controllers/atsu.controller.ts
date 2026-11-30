@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import atsuScraper from "@scrapers/atsu.scraper.js";
-import atsuParser from "@parsers/atsu.parser.js";
+import atsuParser, { isComic } from "@parsers/atsu.parser.js";
 import setPayload from "@helpers/setPayload.js";
 import errorinCuy from "@helpers/errorinCuy.js";
 
@@ -51,11 +51,16 @@ const atsuController = {
       const page = Math.max(1, Number.parseInt(String(req.query.page ?? "1"), 10) || 1);
       const raw = await atsuScraper.list(page);
 
+      // A novel is not a comic, and a book for grown readers is not
+      // put in the grid - so both are left out of the catalogue of
+      // comics that the site holds.
+      const comics = raw.filter((item) => isComic(item) && item?.isAdult !== true);
+
       res.json(
         setPayload(res, {
           message: "Berhasil mengambil daftar judul",
           data: {
-            seriesList: raw.map((item) => atsuParser.seriesItem(item)),
+            seriesList: comics.map((item) => atsuParser.seriesItem(item)),
           },
         }),
       );
@@ -71,20 +76,18 @@ const atsuController = {
 
       if (!mangaId) errorinCuy(404);
 
-      // The catalogue is asked for the book itself, and the chapters
-      // of the book are asked for by its id.
-      const [catalogue, chapterAnswer] = await Promise.all([
-        atsuScraper.list(1),
-        atsuScraper.chapters(mangaId, 1),
-      ]);
+      // The book is asked for by its own id - the site has a page for
+      // it, and that page carries the summary, the genres and the
+      // chapters of it, newest first.
+      const page = await atsuScraper.page(mangaId);
 
-      const raw = catalogue.find((item) => item?.id === mangaId) ?? null;
+      if (!page) errorinCuy(404);
 
       res.json(
         setPayload(res, {
           message: "Berhasil mengambil detail judul",
           data: {
-            details: atsuParser.details(raw as any, chapterAnswer?.chapters ?? []),
+            details: atsuParser.details(page as any, page.chapters ?? []),
           },
         }),
       );

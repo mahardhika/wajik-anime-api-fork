@@ -44,6 +44,72 @@ export interface IAtsuDocument {
 
 // -----------------------------------------
 
+/** The poster of a book, in every size the site keeps it. */
+export interface IAtsuPoster {
+  id?: string | null;
+  image?: string | null;
+  smallImage?: string | null;
+  mediumImage?: string | null;
+  largeImage?: string | null;
+}
+
+/**
+ * The page of one book.
+ *
+ * The site answers a book with this when it is asked for by its id -
+ * and it carries more than the search does: the summary of the book,
+ * its genres, and the chapters of it.
+ */
+export interface IAtsuMangaPage {
+  id: string;
+  title: string | null;
+  englishTitle: string | null;
+  /** "Manga", "Manwha", "OEL" ... */
+  type: string | null;
+  /** "Comic" or "Novel" - a novel is not a comic. */
+  medium: string | null;
+  status: string | null;
+  synopsis: string | null;
+  isAdult: boolean | null;
+  poster: IAtsuPoster | string | null;
+  genres?: Array<{ name: string }> | null;
+  tags?: string[] | null;
+  authors?: Array<{ name: string }> | null;
+  totalChapterCount: number | null;
+  chapters?: IAtsuChapter[] | null;
+}
+
+/**
+ * A book, in the shape the two answers of the site give it.
+ *
+ * The search of the catalogue and the page of a book carry different
+ * halves of a book, so a book is read as the sum of the two - and
+ * every half is optional, because every answer carries only some of
+ * them.
+ */
+export interface IAtsuBook {
+  id: string;
+  title?: string | null;
+  englishTitle?: string | null;
+  authors?: Array<string | { name?: string }> | null;
+  /** A path, or the object of every size of it. */
+  poster?: IAtsuPoster | string | null;
+  posterSmall?: string | null;
+  posterMedium?: string | null;
+  type?: string | null;
+  medium?: string | null;
+  isAdult?: boolean | null;
+  status?: string | null;
+  year?: number | null;
+  mbRating?: number | null;
+  synopsis?: string | null;
+  genres?: Array<{ name?: string }> | null;
+  tags?: Array<string | { name?: string }> | null;
+  totalChapterCount?: number | null;
+}
+
+// -----------------------------------------
+
 /** One chapter of a book. */
 export interface IAtsuChapter {
   id: string;

@@ -16,6 +16,7 @@ import { userAgent } from "@helpers/getHTML.js";
 import type {
   IAtsuChapters,
   IAtsuDocument,
+  IAtsuMangaPage,
   IAtsuRead,
   IAtsuSearch,
 } from "@interfaces/atsu.interface.js";
@@ -38,6 +39,27 @@ const atsuScraper = {
     return (await fetchJson(url, {
       headers: { "User-Agent": userAgent },
     })) as T;
+  },
+
+  /**
+   * One book, read from the page of the site itself.
+   *
+   * The site knows a book by a short string, and its own page of that
+   * book carries the summary, the genres and the chapters of it - so
+   * the book is asked for by its id, and not looked for in the
+   * catalogue (where it may sit on any page).
+   */
+  async page(mangaId: string): Promise<IAtsuMangaPage | null> {
+    const answer = await this.ask<{ mangaPage?: IAtsuMangaPage } | IAtsuMangaPage>(
+      `/api/manga/page?id=${encodeURIComponent(mangaId)}`,
+    );
+
+    // The site puts the book of the page inside a wrapper of its own,
+    // so the wrapper is opened before the book is read.
+    const page =
+      (answer as { mangaPage?: IAtsuMangaPage })?.mangaPage ?? (answer as IAtsuMangaPage | null);
+
+    return page?.id ? page : null;
   },
 
   /**
