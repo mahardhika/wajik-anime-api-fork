@@ -371,15 +371,37 @@ async function topMangaPage(skip: number): Promise<MalTopRow[]> {
     await pauseBetweenSearches();
 
     // The wall of the reference looks at the fingerprint of the
-    // handshake, so the page is asked for with curl.
+    // handshake, so the page is asked for with curl - and with the
+    // own client when there is no curl (the image of the api does
+    // not always have one).
     const answer = await fetchTextWithCurl(url, MAL_HEADERS);
 
-    if (!answer.ok || answer.status === 429 || answer.status >= 500) {
+    let html = answer.ok ? answer.body : '';
+    let status = answer.status;
+
+    if (!html) {
+      try {
+        const response = await fetchHtml(url, {
+          headers: {
+            "user-agent": userAgent,
+            accept: "text/html,application/xhtml+xml",
+            "accept-language": "en-US,en;q=0.9",
+          },
+        });
+
+        status = response.status;
+        html = await response.text();
+      } catch {
+        html = '';
+      }
+    }
+
+    if (!html || status === 429 || status >= 500) {
       await new Promise((resolve) => setTimeout(resolve, 8000 * (attempt + 1)));
       continue;
     }
 
-    const rows = parseTopRows(answer.body);
+    const rows = parseTopRows(html);
 
     if (rows.length) return rows;
 
