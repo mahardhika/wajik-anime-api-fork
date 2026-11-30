@@ -348,6 +348,8 @@ export async function resolveKind(title: string): Promise<{
 export interface MalTopRow {
   id: number;
   title: string;
+  /** The mark of the reference, out of ten. */
+  score: number | null;
   rank: number;
 }
 
@@ -429,7 +431,14 @@ function parseTopRows(html: string): MalTopRow[] {
 
     if (!title || !id) continue;
 
-    rows.push({ id, title, rank: rank || rows.length + 1 });
+    // The mark of the reference stands in the column of the score.
+    const scoreText =
+      row.querySelector("span.score-label")?.text ??
+      row.querySelector("td.score span.text")?.text ??
+      "";
+    const score = Number(String(scoreText).replace(/[^0-9.]/g, "")) || null;
+
+    rows.push({ id, title, rank: rank || rows.length + 1, score });
   }
 
   return rows;

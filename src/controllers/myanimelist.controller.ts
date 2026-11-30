@@ -81,6 +81,8 @@ const myanimelistController = {
               id: row.id,
               title: row.title,
               rank: row.rank,
+              // The mark of the reference, out of ten.
+              score: row.score,
             })),
           },
         }),
