@@ -22,6 +22,12 @@ const atsuController = {
         queryParams: [
           { key: "page", value: "string", defaultValue: "1", required: false },
           { key: "title", value: "string", defaultValue: null, required: false },
+          {
+            key: "titles",
+            value: "string",
+            defaultValue: null,
+            required: false,
+          },
         ],
       },
       {
@@ -56,6 +62,35 @@ const atsuController = {
       // the site is a search engine, so the books that carry the word
       // are the answer.
       const title = String(req.query.title ?? "").trim();
+
+      // Many titles are asked for in one question - the site puts a
+      // wall in front of itself when there are many questions.
+      const many = String(req.query.titles ?? "").trim();
+
+      if (many) {
+        let wanted: string[] = [];
+
+        try {
+          wanted = JSON.parse(many);
+        } catch {
+          wanted = many.split("|").map((part) => part.trim()).filter(Boolean);
+        }
+
+        const groups = await atsuScraper.searchMany(Array.isArray(wanted) ? wanted : []);
+
+        res.json(
+          setPayload(res, {
+            message: "Berhasil mencari judul",
+            data: {
+              seriesList: groups.map((items, index) => ({
+                title: String((wanted as string[])[index] ?? ""),
+                books: items.filter((item) => isComic(item) && item?.isAdult !== true).map((item) => atsuParser.seriesItem(item)),
+              })),
+            },
+          }),
+        );
+        return;
+      }
 
       const raw = title
         ? await atsuScraper.search(title)

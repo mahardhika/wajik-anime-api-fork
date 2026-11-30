@@ -33,11 +33,16 @@ const atsuScraper = {
    * The request goes through the shared client, so a site that refuses
    * a datacenter address can be read from one that is accepted.
    */
-  async ask<T>(path: string): Promise<T> {
+  async ask<T>(path: string, init: { method?: string; body?: string } = {}): Promise<T> {
     const url = new URL(path, baseUrl);
 
     return (await fetchJson(url, {
-      headers: { "User-Agent": userAgent },
+      method: init.method ?? "GET",
+      headers: {
+        "User-Agent": userAgent,
+        ...(init.body ? { "content-type": "application/json" } : {}),
+      },
+      ...(init.body ? { body: init.body } : {}),
     })) as T;
   },
 
@@ -62,6 +67,68 @@ const atsuScraper = {
     const answer = await this.ask<IAtsuSearch>(`/collections/manga/documents/search?${params}`);
 
     return (answer?.hits ?? []).map((hit) => hit.document).filter(Boolean);
+  },
+
+  /**
+   * The books that carry these titles, asked for in one question.
+   *
+   * The catalogue of the site is a search engine, and a search engine
+   * can be asked about many words at once - so three hundred titles
+   * are one question instead of three hundred. That matters: the site
+   * puts a wall in front of itself when there are many questions.
+   *
+   * The answer is a list of lists: the books of every title, in the
+   * order the titles were asked for.
+   */
+  async searchMany(titles: string[], perPage = 5): Promise<IAtsuDocument[][]> {
+    const wanted = (titles ?? [])
+      .map((title) => String(title ?? "").trim())
+      .filter(Boolean)
+      .slice(0, 300);
+
+    if (!wanted.length) return [];
+
+    const queries = wanted.map((title) => ({
+      collection: "manga",
+      q: title,
+      query_by: "title,englishTitle,otherNames",
+      per_page: Math.max(1, Math.min(20, perPage)),
+      filter_by: "hidden:!=true",
+    }));
+
+    for (const path of [
+      "/collections/manga/documents/multi_search",
+      "/multi_search",
+    ]) {
+      try {
+        const answer = await this.ask<{ results?: Array<{ hits?: Array<{ document?: IAtsuDocument }> }> }>(
+          path,
+          { method: "POST", body: JSON.stringify({ queries }) },
+        );
+
+        const results = answer?.results;
+
+        if (Array.isArray(results) && results.length === wanted.length) {
+          return results.map((result) =>
+            (result?.hits ?? [])
+              .map((hit) => hit?.document)
+              .filter((document): document is IAtsuDocument => Boolean(document)),
+          );
+        }
+      } catch {
+        // Try the next door.
+      }
+    }
+
+    // The engine would not take the questions in one - so they are
+    // asked one by one.
+    const out: IAtsuDocument[][] = [];
+
+    for (const title of wanted) {
+      out.push(await this.search(title, perPage));
+    }
+
+    return out;
   },
 
   /**

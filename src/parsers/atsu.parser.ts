@@ -71,24 +71,39 @@ export function isComic(raw: IAtsuBook | null | undefined): boolean {
  * of a book writes "posters/x.jpg" in an object - and the pictures
  * live under "/static" of the cdn, so the missing half is added here.
  */
-function posterPath(raw: IAtsuBook | null | undefined): string | null {
+function posterPath(
+  raw: IAtsuBook | null | undefined,
+  size: "image" | "smallImage" | "mediumImage" = "image",
+): string | null {
   const poster = (raw as IAtsuBook | null)?.poster;
 
   if (poster && typeof poster === "object") {
-    const path = String(poster.image ?? poster.mediumImage ?? poster.largeImage ?? "").trim();
+    const path = String(poster[size] ?? poster.image ?? poster.largeImage ?? "").trim();
 
     if (!path) return null;
 
     return path.startsWith("/") ? path : `/static/${path}`;
   }
 
-  const path = String(poster ?? (raw as IAtsuBook | null)?.poster ?? "").trim();
+  // The search of the site writes the poster as a path, and the sizes
+  // of it as paths beside it.
+  const plain = String(poster ?? "").trim();
 
-  if (!path) return null;
+  if (size === "smallImage") {
+    const small = String((raw as IAtsuBook | null)?.posterSmall ?? "").trim();
+    if (small) return small.startsWith("/") ? small : `/static/${small}`;
+  }
 
-  if (path.startsWith("/")) return path;
+  if (size === "mediumImage") {
+    const medium = String((raw as IAtsuBook | null)?.posterMedium ?? "").trim();
+    if (medium) return medium.startsWith("/") ? medium : `/static/${medium}`;
+  }
 
-  return `/static/${path}`;
+  if (!plain) return null;
+
+  if (plain.startsWith("/")) return plain;
+
+  return `/static/${plain}`;
 }
 
 /** The absolute address of a picture, or null when there is none. */
@@ -149,6 +164,15 @@ const atsuParser = {
       title: String(raw?.title ?? "").trim(),
       alt_title: raw?.englishTitle ?? null,
       poster: absolute(posterPath(raw)),
+      /**
+       * The poster of the grid.
+       *
+       * The full picture of a poster is around two megabytes, and a
+       * grid shows two dozen of them - so the grid takes the small
+       * one, and the cdn of the site is asked for far less.
+       */
+      poster_small: absolute(posterPath(raw, "smallImage")),
+      poster_medium: absolute(posterPath(raw, "mediumImage")),
       description: raw?.synopsis ?? null,
       /** The word of the site: "Manga", "Manwha", "OEL". */
       type: raw?.type ?? null,
