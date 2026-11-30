@@ -17,6 +17,7 @@
 
 import { parse } from "node-html-parser";
 import { fetchHtml } from "@helpers/httpClient.js";
+import { fetchTextWithCurl, MAL_HEADERS } from "@helpers/curlText.js";
 
 const MAL_BASE = "https://myanimelist.net";
 
@@ -40,6 +41,15 @@ const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
  * arriving all at once.
  */
 const SEARCH_DELAY_MS = 400;
+
+/**
+ * The pause between two pages of the top list.
+ *
+ * The list is several pages, and they are asked for one after another
+ * - so the pause between them is longer than the pause between two
+ * questions about a title.
+ */
+const TOP_LIST_DELAY_MS = 2000;
 
 let lastSearchAt = 0;
 
@@ -201,6 +211,15 @@ async function search(title: string): Promise<MalSearch> {
   const query = buildQuery(title);
   const url = `${MAL_BASE}/anime.php?q=${encodeURIComponent(query)}&cat=anime`;
 
+  // The wall of the reference looks at the fingerprint of the
+  // handshake, so the page is asked for with curl - and with the own
+  // client when there is no curl.
+  const answer = await fetchTextWithCurl(url, MAL_HEADERS);
+
+  if (answer.ok) {
+    return { rows: parseRows(answer.body, url) };
+  }
+
   const response = await fetchHtml(url, {
     headers: {
       "user-agent": userAgent,
@@ -339,20 +358,41 @@ export interface MalTopRow {
  * and the pages are walked with the offset - so the list of the three
  * hundred most wanted is six questions.
  */
-async function topMangaPage(offset: number): Promise<MalTopRow[]> {
-  await pauseBetweenSearches();
+async function topMangaPage(skip: number): Promise<MalTopRow[]> {
+  // The list of the reference is paged with "limit" - the number of
+  // titles that are behind the page. The other name for it ("offset")
+  // is answered with a wall, because no visitor writes it.
+  const url = `${MAL_BASE}/topmanga.php?limit=${Math.max(0, skip)}`;
 
-  const url = `${MAL_BASE}/topmanga.php?offset=${Math.max(0, offset)}`;
+  // The reference is slow, and it asks a visitor to slow down when
+  // there are many of them. So a page that comes back empty - or
+  // refused - is asked for again, and the pause grows every time.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await pauseBetweenSearches();
 
-  const response = await fetchHtml(url, {
-    headers: {
-      "user-agent": userAgent,
-      accept: "text/html,application/xhtml+xml",
-      "accept-language": "en-US,en;q=0.9",
-    },
-  });
+    // The wall of the reference looks at the fingerprint of the
+    // handshake, so the page is asked for with curl.
+    const answer = await fetchTextWithCurl(url, MAL_HEADERS);
 
-  const html = await response.text();
+    if (!answer.ok || answer.status === 429 || answer.status >= 500) {
+      await new Promise((resolve) => setTimeout(resolve, 8000 * (attempt + 1)));
+      continue;
+    }
+
+    const rows = parseTopRows(answer.body);
+
+    if (rows.length) return rows;
+
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+  }
+
+  return [];
+}
+
+/**
+ * The rows of the top list of one page.
+ */
+function parseTopRows(html: string): MalTopRow[] {
   const document = parse(html, { parseNoneClosedTags: true });
   const rows: MalTopRow[] = [];
 
@@ -367,7 +407,7 @@ async function topMangaPage(offset: number): Promise<MalTopRow[]> {
 
     if (!title || !id) continue;
 
-    rows.push({ id, title, rank: rank || rows.length + 1 + offset });
+    rows.push({ id, title, rank: rank || rows.length + 1 });
   }
 
   return rows;
@@ -379,15 +419,22 @@ async function topMangaPage(offset: number): Promise<MalTopRow[]> {
  * The list is asked for in pages of fifty, and the pages are walked
  * until the wanted number is reached or the list ends.
  */
+/** How many titles a page of the list holds. */
+const PER_PAGE = 50;
+
 export async function topManga(limit = 300): Promise<MalTopRow[]> {
   const wanted = Math.max(1, Math.min(1000, Number(limit) || 300));
   const out: MalTopRow[] = [];
   const seen = new Set<number>();
 
-  for (let offset = 0; out.length < wanted; offset += 50) {
-    const page = await topMangaPage(offset);
+  for (let skip = 0; out.length < wanted; skip += PER_PAGE) {
+    const page = await topMangaPage(skip);
 
     if (!page.length) break;
+
+    if (skip > 0) {
+      await new Promise((resolve) => setTimeout(resolve, TOP_LIST_DELAY_MS));
+    }
 
     for (const row of page) {
       if (seen.has(row.id)) continue;

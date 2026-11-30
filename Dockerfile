@@ -20,6 +20,11 @@ FROM node:22-alpine
 
 WORKDIR /usr/src/app
 
+# The wall of some sites looks at the fingerprint of the TLS
+# handshake, and the one of node is asked for a challenge. So curl is
+# here, to ask for the pages that the own client is not let in.
+RUN apk add --no-cache curl
+
 ENV NODE_ENV=production
 
 COPY --from=builder /usr/src/app/dist ./dist

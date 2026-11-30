@@ -65,6 +65,14 @@ const myanimelistController = {
 
       const rows = await myanimelistScraper.topManga(limit);
 
+      // An empty list is not an answer: the reference was asked and
+      // did not answer (it is slow, and it asks for a pause when there
+      // are many of them). So the question is reported as a failure -
+      // and a failure is not kept, so the next question is asked again.
+      if (!rows.length) {
+        errorinCuy(503, "the reference did not answer with a list");
+      }
+
       res.json(
         setPayload(res, {
           message: "Berhasil mengambil daftar manga teratas",
