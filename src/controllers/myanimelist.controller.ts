@@ -15,6 +15,20 @@ const myanimelistController = {
       },
       {
         method: "GET",
+        path: "/myanimelist/manga/top",
+        description: "Manga paling dicari di MyAnimeList",
+        pathParams: [],
+        queryParams: [
+          {
+            key: "limit",
+            value: "string",
+            defaultValue: "300",
+            required: false,
+          },
+        ],
+      },
+      {
+        method: "GET",
         path: "/myanimelist/kind",
         description: "Apakah sebuah judul serial atau film",
         pathParams: [],
@@ -35,6 +49,37 @@ const myanimelistController = {
         data: { routes },
       })
     );
+  },
+
+  /**
+   * The manga that the reference holds as the most wanted.
+   *
+   * The list is the order of the wish of the readers of the
+   * reference, and it is what the catalogue of the books that are read
+   * is built from: a title of this list that a source does not hold is
+   * left out, and the next one is tried.
+   */
+  async getTopManga(req: Request, res: Response, next: NextFunction) {
+    try {
+      const limit = Math.max(1, Math.min(1000, Number.parseInt(String(req.query.limit ?? "300"), 10) || 300));
+
+      const rows = await myanimelistScraper.topManga(limit);
+
+      res.json(
+        setPayload(res, {
+          message: "Berhasil mengambil daftar manga teratas",
+          data: {
+            seriesList: rows.map((row) => ({
+              id: row.id,
+              title: row.title,
+              rank: row.rank,
+            })),
+          },
+        }),
+      );
+    } catch (error) {
+      next(error);
+    }
   },
 
   /**

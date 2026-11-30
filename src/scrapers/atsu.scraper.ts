@@ -42,6 +42,29 @@ const atsuScraper = {
   },
 
   /**
+   * The books that carry a word in their title.
+   *
+   * The catalogue of the site is a search engine, so a title is asked
+   * for by being searched for - and the site answers with the books
+   * that carry the word, the closest one first.
+   */
+  async search(query: string, perPage = 8): Promise<IAtsuDocument[]> {
+    const params = new URLSearchParams({
+      q: String(query ?? "").trim(),
+      query_by: "title,englishTitle,otherNames",
+      include_fields:
+        "id,title,englishTitle,authors,poster,posterSmall,posterMedium,type,medium,isAdult,status,year,mbRating,popularity,dateAdded",
+      filter_by: "hidden:!=true",
+      page: "1",
+      per_page: String(Math.max(1, Math.min(20, perPage))),
+    });
+
+    const answer = await this.ask<IAtsuSearch>(`/collections/manga/documents/search?${params}`);
+
+    return (answer?.hits ?? []).map((hit) => hit.document).filter(Boolean);
+  },
+
+  /**
    * One book, read from the page of the site itself.
    *
    * The site knows a book by a short string, and its own page of that

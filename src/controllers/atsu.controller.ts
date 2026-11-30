@@ -19,7 +19,10 @@ const atsuController = {
         path: "/atsu/series",
         description: "Daftar judul manga dan manhwa",
         pathParams: [],
-        queryParams: [{ key: "page", value: "string", defaultValue: "1", required: false }],
+        queryParams: [
+          { key: "page", value: "string", defaultValue: "1", required: false },
+          { key: "title", value: "string", defaultValue: null, required: false },
+        ],
       },
       {
         method: "GET",
@@ -49,7 +52,14 @@ const atsuController = {
   async getSeriesList(req: Request, res: Response, next: NextFunction) {
     try {
       const page = Math.max(1, Number.parseInt(String(req.query.page ?? "1"), 10) || 1);
-      const raw = await atsuScraper.list(page);
+      // A title is asked for by being searched for: the catalogue of
+      // the site is a search engine, so the books that carry the word
+      // are the answer.
+      const title = String(req.query.title ?? "").trim();
+
+      const raw = title
+        ? await atsuScraper.search(title)
+        : await atsuScraper.list(page);
 
       // A novel is not a comic, and a book for grown readers is not
       // put in the grid - so both are left out of the catalogue of

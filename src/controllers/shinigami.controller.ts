@@ -33,6 +33,7 @@ const shinigamiController = {
         pathParams: [],
         queryParams: [
           { key: "page", value: "string", defaultValue: "1", required: false },
+          { key: "title", value: "string", defaultValue: null, required: false },
         ],
       },
       {
@@ -63,7 +64,13 @@ const shinigamiController = {
   async getSeriesList(req: Request, res: Response, next: NextFunction) {
     try {
       const page = Math.max(1, Number.parseInt(String(req.query.page ?? "1"), 10) || 1);
-      const raw = await shinigamiScraper.list(page);
+      // A title is asked for by being searched for: the books that
+      // carry the word are the answer.
+      const title = String(req.query.title ?? "").trim();
+
+      const raw = title
+        ? await shinigamiScraper.search(title)
+        : await shinigamiScraper.list(page);
 
       res.json(
         setPayload(res, {

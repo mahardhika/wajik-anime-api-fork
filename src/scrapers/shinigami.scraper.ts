@@ -61,6 +61,24 @@ const shinigamiScraper = {
     return (await this.ask<IShinigamiManga[]>(`/manga/list?limit=${PAGE_SIZE}&offset=${offset}`)) ?? [];
   },
 
+  /**
+   * The books that carry a word in their title.
+   *
+   * The api of the site answers a word with the books that carry it,
+   * the closest one first.
+   */
+  async search(query: string, limit = 8): Promise<IShinigamiManga[]> {
+    const term = String(query ?? "").trim();
+
+    if (!term) return [];
+
+    return (
+      (await this.ask<IShinigamiManga[]>(
+        `/manga/list?q=${encodeURIComponent(term)}&limit=${Math.max(1, Math.min(20, limit))}&offset=0`,
+      )) ?? []
+    );
+  },
+
   /** One book. */
   async detail(mangaId: string): Promise<IShinigamiManga> {
     return this.ask<IShinigamiManga>(`/manga/detail/${encodeURIComponent(mangaId)}`);

@@ -325,9 +325,86 @@ export async function resolveKind(title: string): Promise<{
   };
 }
 
+/** One title of the top list of the reference. */
+export interface MalTopRow {
+  id: number;
+  title: string;
+  rank: number;
+}
+
+/**
+ * The manga that the reference holds as the most wanted.
+ *
+ * The reference writes its top list as a table of fifty rows a page,
+ * and the pages are walked with the offset - so the list of the three
+ * hundred most wanted is six questions.
+ */
+async function topMangaPage(offset: number): Promise<MalTopRow[]> {
+  await pauseBetweenSearches();
+
+  const url = `${MAL_BASE}/topmanga.php?offset=${Math.max(0, offset)}`;
+
+  const response = await fetchHtml(url, {
+    headers: {
+      "user-agent": userAgent,
+      accept: "text/html,application/xhtml+xml",
+      "accept-language": "en-US,en;q=0.9",
+    },
+  });
+
+  const html = await response.text();
+  const document = parse(html, { parseNoneClosedTags: true });
+  const rows: MalTopRow[] = [];
+
+  for (const row of document.querySelectorAll("tr.ranking-list")) {
+    const rank = Number(row.querySelector(".rank span")?.text.replace(/\D/g, "") ?? 0);
+
+    // The title is in the heading of the row, and the address of it
+    // carries the number the reference knows the book by.
+    const link = row.querySelector("h3 a");
+    const title = decodeEntities(link?.text.replace(/\s+/g, " ").trim() ?? "");
+    const id = Number(link?.getAttribute("href")?.match(/\/manga\/(\d+)/)?.[1] ?? 0);
+
+    if (!title || !id) continue;
+
+    rows.push({ id, title, rank: rank || rows.length + 1 + offset });
+  }
+
+  return rows;
+}
+
+/**
+ * The most wanted manga of the reference.
+ *
+ * The list is asked for in pages of fifty, and the pages are walked
+ * until the wanted number is reached or the list ends.
+ */
+export async function topManga(limit = 300): Promise<MalTopRow[]> {
+  const wanted = Math.max(1, Math.min(1000, Number(limit) || 300));
+  const out: MalTopRow[] = [];
+  const seen = new Set<number>();
+
+  for (let offset = 0; out.length < wanted; offset += 50) {
+    const page = await topMangaPage(offset);
+
+    if (!page.length) break;
+
+    for (const row of page) {
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      out.push(row);
+
+      if (out.length >= wanted) break;
+    }
+  }
+
+  return out;
+}
+
 const myanimelistScraper = {
   lookup,
   resolveKind,
+  topManga,
   titleSimilarity,
   buildQuery,
 };
