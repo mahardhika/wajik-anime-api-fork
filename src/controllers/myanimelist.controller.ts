@@ -29,6 +29,20 @@ const myanimelistController = {
       },
       {
         method: "GET",
+        path: "/myanimelist/anime/top",
+        description: "Anime paling dicari di MyAnimeList",
+        pathParams: [],
+        queryParams: [
+          {
+            key: "limit",
+            value: "string",
+            defaultValue: "300",
+            required: false,
+          },
+        ],
+      },
+      {
+        method: "GET",
         path: "/myanimelist/kind",
         description: "Apakah sebuah judul serial atau film",
         pathParams: [],
@@ -59,6 +73,41 @@ const myanimelistController = {
    * is built from: a title of this list that a source does not hold is
    * left out, and the next one is tried.
    */
+  /**
+   * The anime that the reference holds as the most wanted.
+   *
+   * The list is read like the list of the manga - and it carries the
+   * mark of the reference, which is what the shelves of the catalogue
+   * are ordered by.
+   */
+  async getTopAnime(req: Request, res: Response, next: NextFunction) {
+    try {
+      const limit = Math.max(1, Math.min(1000, Number.parseInt(String(req.query.limit ?? "300"), 10) || 300));
+
+      const rows = await myanimelistScraper.topAnime(limit);
+
+      if (!rows.length) {
+        errorinCuy(503, "the reference did not answer with a list");
+      }
+
+      res.json(
+        setPayload(res, {
+          message: "Berhasil mengambil daftar anime teratas",
+          data: {
+            seriesList: rows.map((row) => ({
+              id: row.id,
+              title: row.title,
+              rank: row.rank,
+              score: row.score,
+            })),
+          },
+        }),
+      );
+    } catch (error) {
+      next(error);
+    }
+  },
+
   async getTopManga(req: Request, res: Response, next: NextFunction) {
     try {
       const limit = Math.max(1, Math.min(1000, Number.parseInt(String(req.query.limit ?? "300"), 10) || 300));

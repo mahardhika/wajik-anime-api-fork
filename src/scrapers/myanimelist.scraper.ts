@@ -380,11 +380,12 @@ export interface MalTopRow {
  * and the pages are walked with the offset - so the list of the three
  * hundred most wanted is six questions.
  */
-async function topMangaPage(skip: number): Promise<MalTopRow[]> {
+async function topMangaPage(skip: number, kind: 'manga' | 'anime' = 'manga'): Promise<MalTopRow[]> {
   // The list of the reference is paged with "limit" - the number of
   // titles that are behind the page. The other name for it ("offset")
   // is answered with a wall, because no visitor writes it.
-  const url = `${MAL_BASE}/topmanga.php?limit=${Math.max(0, skip)}`;
+  const list = kind === 'anime' ? 'topanime' : 'topmanga';
+  const url = `${MAL_BASE}/${list}.php?limit=${Math.max(0, skip)}`;
 
   // The reference is slow, and it asks a visitor to slow down when
   // there are many of them. So a page that comes back empty - or
@@ -447,7 +448,7 @@ function parseTopRows(html: string): MalTopRow[] {
     // carries the number the reference knows the book by.
     const link = row.querySelector("h3 a");
     const title = decodeEntities(link?.text.replace(/\s+/g, " ").trim() ?? "");
-    const id = Number(link?.getAttribute("href")?.match(/\/manga\/(\d+)/)?.[1] ?? 0);
+    const id = Number(link?.getAttribute("href")?.match(/\/(?:manga|anime)\/(\d+)/)?.[1] ?? 0);
 
     if (!title || !id) continue;
 
@@ -474,12 +475,26 @@ function parseTopRows(html: string): MalTopRow[] {
 const PER_PAGE = 50;
 
 export async function topManga(limit = 300): Promise<MalTopRow[]> {
+  return topList('manga', limit);
+}
+
+/**
+ * The anime that the reference holds as the most wanted.
+ *
+ * The list is written like the list of the manga - a table of fifty
+ * rows a page - so the same reading serves it.
+ */
+export async function topAnime(limit = 300): Promise<MalTopRow[]> {
+  return topList('anime', limit);
+}
+
+async function topList(kind: 'manga' | 'anime', limit: number): Promise<MalTopRow[]> {
   const wanted = Math.max(1, Math.min(1000, Number(limit) || 300));
   const out: MalTopRow[] = [];
   const seen = new Set<number>();
 
   for (let skip = 0; out.length < wanted; skip += PER_PAGE) {
-    const page = await topMangaPage(skip);
+    const page = await topMangaPage(skip, kind);
 
     if (!page.length) break;
 
@@ -503,6 +518,7 @@ const myanimelistScraper = {
   lookup,
   resolveKind,
   topManga,
+  topAnime,
   titleSimilarity,
   buildQuery,
 };
