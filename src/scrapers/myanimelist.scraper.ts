@@ -66,6 +66,8 @@ export interface MalRow {
   title: string;
   type: string;
   episodes: number | null;
+  /** The mark of the reference, out of ten. */
+  score: number | null;
 }
 
 export interface MalSearch {
@@ -131,11 +133,16 @@ function parseAnimePage(html: string, url: string): MalRow | null {
     html.match(/property="og:title"\s+content="([^"]*)"/)?.[1] ?? ""
   );
 
+  // The mark of the reference, on the page of the title.
+  const scoreMatch = html.match(/score-label[^>]*>[^<]*<\/span>\s*<[^>]*>\s*([0-9]+(?:\.[0-9]+)?)/i);
+  const mark = Number(scoreMatch?.[1] ?? 0);
+
   return {
     id,
     title,
     type: decodeEntities(typeMatch[1] ?? "").trim(),
     episodes: episodesMatch ? Number(episodesMatch[1]) : null,
+    score: Number.isFinite(mark) && mark > 0 && mark <= 10 ? mark : null,
   };
 }
 
@@ -184,11 +191,18 @@ function parseTable(html: string): MalRow[] {
 
     seen.add(id);
 
+    // The mark of the reference stands in the cell after the number of
+    // episodes.
+    const scoreText = texts[typeAt + 2] ?? "";
+    const mark = Number(String(scoreText).replace(/[^0-9.]/g, ""));
+    const score = Number.isFinite(mark) && mark > 0 && mark <= 10 ? mark : null;
+
     rows.push({
       id,
       title: rawTitle,
       type: texts[typeAt] ?? "",
       episodes: Number(texts[typeAt + 1] ?? "") || null,
+      score,
     });
   }
 
@@ -295,6 +309,8 @@ export async function resolveKind(title: string): Promise<{
   episodes: number | null;
   malId: number | null;
   malTitle: string | null;
+  /** The mark of the reference, out of ten. */
+  score: number | null;
   similarity: number;
 }> {
   const { rows } = await lookup(title);
@@ -306,6 +322,7 @@ export async function resolveKind(title: string): Promise<{
     episodes: null,
     malId: null,
     malTitle: null,
+    score: null,
     similarity: 0,
   };
 
@@ -340,6 +357,7 @@ export async function resolveKind(title: string): Promise<{
     episodes: best.episodes,
     malId: best.id,
     malTitle: best.title,
+    score: best.score ?? null,
     similarity: Number(bestScore.toFixed(3)),
   };
 }
