@@ -135,14 +135,14 @@ function parseAnimePage(html: string, url: string): MalRow | null {
 
   // The mark of the reference, on the page of the title.
   const scoreMatch = html.match(/score-label[^>]*>[^<]*<\/span>\s*<[^>]*>\s*([0-9]+(?:\.[0-9]+)?)/i);
-  const mark = Number(scoreMatch?.[1] ?? 0);
+  const mark = scoreMatch?.[1] ?? '';
 
   return {
     id,
     title,
     type: decodeEntities(typeMatch[1] ?? "").trim(),
     episodes: episodesMatch ? Number(episodesMatch[1]) : null,
-    score: Number.isFinite(mark) && mark > 0 && mark <= 10 ? mark : null,
+    score: /^\d{1,2}\.\d{1,2}$/.test(mark) ? Number(mark) : null,
   };
 }
 
@@ -192,10 +192,12 @@ function parseTable(html: string): MalRow[] {
     seen.add(id);
 
     // The mark of the reference stands in the cell after the number of
-    // episodes.
-    const scoreText = texts[typeAt + 2] ?? "";
-    const mark = Number(String(scoreText).replace(/[^0-9.]/g, ""));
-    const score = Number.isFinite(mark) && mark > 0 && mark <= 10 ? mark : null;
+    // episodes. It is written with two decimals ("6.60"), and a cell
+    // that does not look like that is not a mark at all.
+    const scoreText = (texts[typeAt + 2] ?? "").trim();
+    const score = /^\d{1,2}\.\d{1,2}$/.test(scoreText)
+      ? Number(scoreText)
+      : null;
 
     rows.push({
       id,
