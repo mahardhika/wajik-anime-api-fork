@@ -103,14 +103,48 @@ const readComicsOnlineScraper = {
   },
 
   /**
-   * The home page, where the comics people read most are named.
+   * The comics that are read the most.
    *
-   * The page is the only one of the site that says which comics are
-   * the wanted ones - so it is the place the catalogue of this source
-   * begins from.
+   * The site has a list of its whole catalogue, and it can be put in
+   * the order of how many readers a comic has. That order is what the
+   * catalogue of this source begins from - the wanted ones, in the
+   * order the site itself puts them in.
+   *
+   * The list holds sixty comics on a page, so a hundred of them are
+   * two pages.
    */
-  async home(): Promise<HTMLElement> {
-    return this.page("");
+  async popular(limit = 100): Promise<IRcoComic[]> {
+    const comics: IRcoComic[] = [];
+    const seen = new Set<string>();
+    const perPage = 60;
+    const wanted = Math.max(1, limit);
+
+    for (let page = 1; comics.length < wanted && page <= 10; page += 1) {
+      const document = await this.page(`comic-list?sort=views&page=${page}`);
+
+      for (const card of document.querySelectorAll('a[href*="/comic/"]')) {
+        const href = card.getAttribute("href") ?? "";
+        const slug = href.split("/comic/")[1]?.split(/[/?#]/)[0] ?? "";
+
+        if (!slug || slug.includes("/") || seen.has(slug)) continue;
+
+        const title = card.text?.trim() ?? "";
+
+        if (!title) continue;
+
+        // The picture of the card stands next to the link, not in it.
+        const parent = card.parentNode as HTMLElement | null;
+        const box = (parent?.parentNode as HTMLElement | null) ?? parent;
+        const poster = box?.querySelector("img")?.getAttribute("src") ?? "";
+
+        seen.add(slug);
+        comics.push({ slug, title, poster, url: href });
+
+        if (comics.length >= wanted) break;
+      }
+    }
+
+    return comics;
   },
 
   /** One comic, with its chapters. */

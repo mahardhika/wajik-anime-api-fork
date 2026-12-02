@@ -11,7 +11,6 @@
  * the browser of the reader fetches them from there.
  */
 
-import type { HTMLElement } from "node-html-parser";
 import type { IRcoChapter, IRcoComic, IRcoComicDetail } from "@interfaces/readcomicsonline.interface.js";
 
 /** The absolute address of a picture, or null when there is none. */
@@ -30,47 +29,6 @@ function absolute(url: string | null | undefined, base: string): string | null {
 }
 
 const readComicsOnlineParser = {
-  /**
-   * The comics the home page names as the most read.
-   *
-   * They are under the head that says so, and every one of them is a
-   * line with the comic's own name and the number of its readers.
-   */
-  popular(document: HTMLElement): IRcoComic[] {
-    const comics: IRcoComic[] = [];
-    const seen = new Set<string>();
-
-    for (const head of document.querySelectorAll("h2, h3")) {
-      if ((head.text ?? "").trim().toLowerCase() !== "most viewed") continue;
-
-      // The list of the comics is the next box after the head, not a
-      // part of it.
-      const sibling = head.parentNode?.nextElementSibling;
-      const list =
-        sibling && sibling.tagName === "UL" ? sibling : head.parentNode?.querySelector("ul");
-
-      if (!list) break;
-
-      for (const link of list.querySelectorAll("a")) {
-        const href = link.getAttribute("href") ?? "";
-        const slug = href.split("/comic/")[1]?.split(/[/?#]/)[0] ?? "";
-
-        if (!slug || seen.has(slug)) continue;
-
-        const title = link.querySelector("span")?.text?.trim() ?? "";
-
-        if (!title) continue;
-
-        seen.add(slug);
-        comics.push({ slug, title, poster: "", url: href });
-      }
-
-      break;
-    }
-
-    return comics;
-  },
-
   /** A card in the listing of the comics. */
   seriesItem(raw: IRcoComic, site: string) {
     const title = String(raw?.title ?? "").trim();

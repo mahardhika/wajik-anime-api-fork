@@ -29,7 +29,9 @@ const readComicsOnlineController = {
         path: "/readcomicsonline/popular",
         description: "Komik yang paling banyak dibaca",
         pathParams: [],
-        queryParams: [],
+        queryParams: [
+          { key: "limit", value: "number", defaultValue: "100", required: false },
+        ],
       },
       {
         method: "GET",
@@ -71,8 +73,8 @@ const readComicsOnlineController = {
   /** The comics that are read the most. */
   async getPopular(req: Request, res: Response, next: NextFunction) {
     try {
-      const document = await readComicsOnlineScraper.home();
-      const raw = readComicsOnlineParser.popular(document);
+      const limit = Math.max(1, Math.min(200, Number.parseInt(String(req.query.limit ?? "100"), 10) || 100));
+      const raw = await readComicsOnlineScraper.popular(limit);
 
       res.json(
         setPayload(res, {
