@@ -68,24 +68,36 @@ export async function fetchHtml(url: string | URL, init: RequestInit = {}): Prom
     return fetch(url, init);
   }
 
-  const answer = await undiciFetch(url as string, { ...init, dispatcher: agent } as never) as unknown as Response;
+  // The proxy can refuse in two ways: with an answer (403, 429) and
+  // by breaking the connection. Both mean the same thing - this way
+  // out is not open - so both are caught, and the question is asked
+  // again from the address of this machine.
+  let answer: Response | null = null;
+  let refused = false;
 
-  if (!REFUSED.has(answer.status)) return answer;
+  try {
+    answer = await undiciFetch(url as string, { ...init, dispatcher: agent } as never) as unknown as Response;
+    refused = REFUSED.has(answer.status);
+  } catch {
+    refused = true;
+  }
+
+  if (!refused && answer) return answer;
 
   // The proxy is not welcome here. The question is asked once more
   // from this machine's own address - and if that one is refused too,
-  // the refusal of the proxy is the answer that is kept, because the
-  // site has said no to both.
+  // the site has said no to both addresses - so the refusal is kept
+  // and the site is not asked a third time.
   let direct: Response;
 
   try {
     direct = await fetch(url, init);
   } catch {
-    return answer;
+    if (answer) return answer;
+    throw new Error("the question was refused by the proxy and by this address");
   }
 
-  // The direct answer is kept when it is a real answer. When it is a
-  // refusal too, the site has said no to both addresses - so the
-  // refusal is kept and the site is not asked a third time.
-  return direct.ok ? direct : answer;
+  if (direct.ok || !answer) return direct;
+
+  return answer;
 }
