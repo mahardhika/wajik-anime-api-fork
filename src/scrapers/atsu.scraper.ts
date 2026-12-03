@@ -15,6 +15,7 @@ import { fetchJson } from "@helpers/fetchJson.js";
 import { userAgent } from "@helpers/getHTML.js";
 import { fetchJsonWithCurl, isRefused, proxyAddress } from "@helpers/httpClient.js";
 import type {
+  IAtsuChapter,
   IAtsuChapters,
   IAtsuDocument,
   IAtsuMangaPage,
@@ -26,6 +27,18 @@ const { baseUrl } = atsuConfig;
 
 /** How many books are asked for at a time. */
 const PAGE_SIZE = 24;
+
+/** How many chapters come in one page of the chapters of a book. */
+const CHAPTERS_PER_PAGE = 50;
+
+/**
+ * How many pages of chapters are asked for at most.
+ *
+ * A book of a thousand chapters needs twenty pages of them - and a
+ * book that answers the same page for ever is stopped here, so a
+ * broken answer cannot hold the question for ever.
+ */
+const MAX_CHAPTER_PAGES = 60;
 
 const atsuScraper = {
   /**
@@ -217,16 +230,72 @@ const atsuScraper = {
     return (answer?.hits ?? []).map((hit) => hit.document).filter(Boolean);
   },
 
-  /** The chapters of a book. */
+  /**
+   * A page of the chapters of a book.
+   *
+   * The pages of that door of the api are counted from zero - the
+   * page numbered one already skips the fifty newest chapters of the
+   * book - so zero is a page like any other.
+   */
   async chapters(mangaId: string, page: number): Promise<IAtsuChapters> {
     const params = new URLSearchParams({
       id: mangaId,
       filter: "all",
       sort: "desc",
-      page: String(Math.max(1, page)),
+      page: String(Math.max(0, page)),
     });
 
     return this.ask<IAtsuChapters>(`/api/manga/chapters?${params}`);
+  },
+
+  /**
+   * Every chapter of a book.
+   *
+   * The page of the site carries only the newest and the oldest
+   * chapters of a book - the ones in between are left out of it - so
+   * the chapters are asked for from the paged door of the api, which
+   * hands them out fifty at a time.
+   *
+   * The walk starts at the page zero - the page one already skips the
+   * fifty newest chapters of the book - and it goes on until a page
+   * comes back with fewer chapters than a full one, which is the last
+   * page of the book.
+   *
+   * The same chapter can be in two pages, and two groups of
+   * translators can put up a chapter with the same number - so the
+   * chapters already seen are left out by their id.
+   */
+  async allChapters(mangaId: string): Promise<IAtsuChapter[]> {
+    const out: IAtsuChapter[] = [];
+    const seen = new Set<string>();
+
+    for (let page = 0; page < MAX_CHAPTER_PAGES; page += 1) {
+      let answer: IAtsuChapters | null = null;
+
+      try {
+        answer = await this.chapters(mangaId, page);
+      } catch (error) {
+        // A page that does not come back ends the walk - what came
+        // back before it is what there is.
+        if (!out.length) throw error;
+
+        break;
+      }
+
+      const chapters = answer?.chapters ?? [];
+
+      for (const chapter of chapters) {
+        if (!chapter?.id || seen.has(chapter.id)) continue;
+
+        seen.add(chapter.id);
+        out.push(chapter);
+      }
+
+      // A page that is not full is the last page of the book.
+      if (chapters.length < CHAPTERS_PER_PAGE) break;
+    }
+
+    return out;
   },
 
   /** The pages of one chapter. */

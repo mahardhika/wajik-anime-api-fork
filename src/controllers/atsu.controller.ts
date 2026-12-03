@@ -123,16 +123,25 @@ const atsuController = {
 
       // The book is asked for by its own id - the site has a page for
       // it, and that page carries the summary, the genres and the
-      // chapters of it, newest first.
+      // newest and the oldest chapters of it.
       const page = await atsuScraper.page(mangaId);
 
       if (!page) errorinCuy(404);
+
+      // The page of the site leaves the chapters in between out of it,
+      // so the whole list of them is asked for from the paged door of
+      // the api - and the chapters of that page are used only when
+      // that door stays shut.
+      const chapters = await atsuScraper.allChapters(mangaId);
 
       res.json(
         setPayload(res, {
           message: "Berhasil mengambil detail judul",
           data: {
-            details: atsuParser.details(page as any, page.chapters ?? []),
+            details: atsuParser.details(
+              page as any,
+              chapters.length ? chapters : page.chapters ?? [],
+            ),
           },
         }),
       );

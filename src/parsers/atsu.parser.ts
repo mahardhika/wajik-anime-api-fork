@@ -135,21 +135,26 @@ function genresOf(raw: IAtsuBook | null | undefined): string[] {
 }
 
 /**
- * The chapters of a book, newest first.
+ * The chapters of a book, oldest first.
  *
- * The site answers the chapters in the order they were put up, and two
- * groups of translators can put up a chapter with the same number - so
- * the order the rail is read in is the number of the chapter, and the
- * chapters of one number keep the order they came in.
+ * A reader opens a book at its first chapter, so the rail of the
+ * chapters is read from the bottom of the stack upward - and the
+ * chapters are ordered by the number of the chapter.
+ *
+ * Two groups of translators can put up a chapter with the same
+ * number, so the chapters of one number keep the order they came in
+ * - and the one that came in first stays first.
  */
 export function sortChapters(chapters: IAtsuChapter[] | null | undefined): IAtsuChapter[] {
   return [...(chapters ?? [])].sort((a, b) => {
     const an = Number(a?.number ?? 0);
     const bn = Number(b?.number ?? 0);
 
-    if (an !== bn) return bn - an;
+    if (an !== bn) return an - bn;
 
-    return Number(b?.index ?? 0) - Number(a?.index ?? 0);
+    // The sort of javascript keeps the order of the chapters that
+    // carry the same number - so nothing is written here.
+    return 0;
   });
 }
 
