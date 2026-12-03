@@ -28,8 +28,22 @@ const proxyUrl = process.env.SCRAPER_PROXY_URL?.trim();
 
 let dispatcher: Dispatcher | null = null;
 
+/**
+ * How many times the proxy has broken the connection in a row.
+ *
+ * A proxy that is not there does not say so - it hangs until the
+ * question is given up, and every question that waits for it is a
+ * question that runs out of time. So when the proxy breaks the
+ * connection a few times in a row, it is left alone: the questions
+ * go out from this machine's own address, which is counted on its own
+ * and does not have to wait for a proxy that is not coming.
+ */
+let broken = 0;
+const BREAKS_ALLOWED = 3;
+
 function getDispatcher(): Dispatcher | null {
   if (!proxyUrl) return null;
+  if (broken >= BREAKS_ALLOWED) return null;
 
   if (!dispatcher) {
     dispatcher = new ProxyAgent(proxyUrl);
@@ -42,7 +56,7 @@ function getDispatcher(): Dispatcher | null {
  * Is a proxy in use?
  */
 export function hasProxy(): boolean {
-  return Boolean(proxyUrl);
+  return Boolean(proxyUrl) && broken < BREAKS_ALLOWED;
 }
 
 /**
@@ -80,6 +94,11 @@ export async function fetchHtml(url: string | URL, init: RequestInit = {}): Prom
     refused = REFUSED.has(answer.status);
   } catch {
     refused = true;
+    // The proxy broke the connection. When it does that a few times
+    // in a row it is left alone - from then on the questions go out
+    // from this machine's own address, and none of them waits for a
+    // proxy that is not coming.
+    broken += 1;
   }
 
   if (!refused && answer) return answer;
