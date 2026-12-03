@@ -13,6 +13,7 @@
 import atsuConfig from "@configs/atsu.config.js";
 import { fetchJson } from "@helpers/fetchJson.js";
 import { userAgent } from "@helpers/getHTML.js";
+import { fetchJsonWithCurl, isRefused, proxyAddress } from "@helpers/httpClient.js";
 import type {
   IAtsuChapters,
   IAtsuDocument,
@@ -30,11 +31,52 @@ const atsuScraper = {
   /**
    * One answer of the api.
    *
-   * The request goes through the shared client, so a site that refuses
-   * a datacenter address can be read from one that is accepted.
+   * The wall of the site looks at the fingerprint of the TLS
+   * handshake: the one of node is asked for a challenge, and the one
+   * of curl is let in. So when there is a proxy to go out through,
+   * the question is asked with curl first - and when the proxy is
+   * refused, the question is asked again without it, from the
+   * address of this machine, which the site counts apart from the
+   * address of the proxy.
+   *
+   * The own client is the last way out, so a source that answers it
+   * keeps answering it.
    */
   async ask<T>(path: string, init: { method?: string; body?: string } = {}): Promise<T> {
     const url = new URL(path, baseUrl);
+
+    const proxy = proxyAddress();
+
+    if (proxy) {
+      const headers: Record<string, string> = {
+        "User-Agent": userAgent,
+        Accept: "application/json",
+        ...(init.body ? { "content-type": "application/json" } : {}),
+      };
+
+      const answer = await fetchJsonWithCurl(url, {
+        method: init.method ?? "GET",
+        headers,
+        proxy,
+        ...(init.body ? { body: init.body } : {}),
+      });
+
+      if (answer.ok) return answer.json as T;
+
+      // The proxy was refused, or the question did not come back at
+      // all - so it is asked once more from the address of this
+      // machine.
+      if (isRefused(answer.status) || answer.status === 0) {
+        const direct = await fetchJsonWithCurl(url, {
+          method: init.method ?? "GET",
+          headers,
+          proxy: null,
+          ...(init.body ? { body: init.body } : {}),
+        });
+
+        if (direct.ok) return direct.json as T;
+      }
+    }
 
     return (await fetchJson(url, {
       method: init.method ?? "GET",
