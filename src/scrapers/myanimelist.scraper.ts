@@ -61,6 +61,9 @@ async function pauseBetweenSearches(): Promise<void> {
 
 const cache = new Map<string, { at: number; value: MalSearch }>();
 
+/** The genres that were asked for, and the answer that was given. */
+const genreCache = new Map<number, { at: number; value: string[] }>();
+
 export interface MalRow {
   id: number;
   title: string;
@@ -68,6 +71,8 @@ export interface MalRow {
   episodes: number | null;
   /** The mark of the reference, out of ten. */
   score: number | null;
+  /** The genres the reference gives the title. */
+  genres?: string[];
 }
 
 export interface MalSearch {
@@ -137,13 +142,37 @@ function parseAnimePage(html: string, url: string): MalRow | null {
   const scoreMatch = html.match(/score-label[^>]*>[^<]*<\/span>\s*<[^>]*>\s*([0-9]+(?:\.[0-9]+)?)/i);
   const mark = scoreMatch?.[1] ?? '';
 
+  // The genres of the title, on the page of the title.
+  const genres = parseGenres(html);
+
   return {
     id,
     title,
     type: decodeEntities(typeMatch[1] ?? "").trim(),
     episodes: episodesMatch ? Number(episodesMatch[1]) : null,
     score: /^\d{1,2}\.\d{1,2}$/.test(mark) ? Number(mark) : null,
+    ...(genres.length ? { genres } : {}),
   };
+}
+
+/**
+ * The genres the reference gives the title.
+ *
+ * They are written as links to the genre, and each of them is written
+ * twice - once hidden, for the machine to read, and once for the
+ * reader to see - so only the visible ones are kept.
+ */
+function parseGenres(html: string): string[] {
+  const found: string[] = [];
+
+  for (const match of html.matchAll(
+    /<a[^>]*href="\/anime\/genre\/\d+\/[^"]*"[^>]*title="([^"]+)"/gi,
+  )) {
+    const genre = decodeEntities(match[1] ?? "").replace(/_/g, " ").trim();
+    if (genre && !found.includes(genre)) found.push(genre);
+  }
+
+  return found;
 }
 
 /**
@@ -267,6 +296,42 @@ export async function lookup(title: string): Promise<MalSearch> {
 }
 
 /**
+ * The genres of a title of the reference.
+ *
+ * They are on the page of the title, and the page is asked for only
+ * once for a while - a title that is asked for again is answered from
+ * the memory.
+ *
+ * @param {number} malId
+ * @returns {Promise<string[]>}
+ */
+export async function genresOf(malId: number): Promise<string[]> {
+  if (!malId) return [];
+
+  const hit = genreCache.get(malId);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
+
+  const url = `${MAL_BASE}/anime/${malId}`;
+
+  let html = "";
+  try {
+    const answer = await fetchTextWithCurl(url, MAL_HEADERS);
+    if (answer.ok && answer.body) html = answer.body;
+    else {
+      const response = await fetchHtml(url, { headers: MAL_HEADERS });
+      if (response.ok) html = await response.text();
+    }
+  } catch {
+    return [];
+  }
+
+  const genres = parseGenres(html);
+  genreCache.set(malId, { at: Date.now(), value: genres });
+
+  return genres;
+}
+
+/**
  * How alike two titles are, from 0 to 1.
  *
  * The words are compared, not the letters: the reference writes
@@ -313,6 +378,8 @@ export async function resolveKind(title: string): Promise<{
   malTitle: string | null;
   /** The mark of the reference, out of ten. */
   score: number | null;
+  /** The genres the reference gives the title. */
+  genres: string[];
   similarity: number;
 }> {
   const { rows } = await lookup(title);
@@ -325,6 +392,7 @@ export async function resolveKind(title: string): Promise<{
     malId: null,
     malTitle: null,
     score: null,
+    genres: [] as string[],
     similarity: 0,
   };
 
@@ -352,6 +420,11 @@ export async function resolveKind(title: string): Promise<{
   const type = best.type.trim();
   const isMovie = /^movie$/i.test(type);
 
+  // The genres are on the page of the title itself - the table of the
+  // search does not carry them. So the page of the title is asked for,
+  // when the row does not have them yet.
+  const genres = best.genres?.length ? best.genres : await genresOf(best.id);
+
   return {
     matched: true,
     kind: isMovie ? "movie" : "series",
@@ -360,6 +433,7 @@ export async function resolveKind(title: string): Promise<{
     malId: best.id,
     malTitle: best.title,
     score: best.score ?? null,
+    genres,
     similarity: Number(bestScore.toFixed(3)),
   };
 }
