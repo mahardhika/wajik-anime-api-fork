@@ -13,6 +13,7 @@ import shinigamiRouter from "@routes/shinigami.routes.js";
 import atsuRouter from "@routes/atsu.routes.js";
 import myanimelistRouter from "@routes/myanimelist.routes.js";
 import readComicsOnlineRouter from "@routes/readcomicsonline.routes.js";
+import dramafrenRouter from "@routes/dramafren.routes.js";
 import setPayload from "@helpers/setPayload.js";
 import cors from "cors";
 
@@ -93,6 +94,7 @@ app.use("/shinigami", shinigamiRouter);
 app.use("/atsu", atsuRouter);
 app.use("/myanimelist", myanimelistRouter);
 app.use("/readcomicsonline", readComicsOnlineRouter);
+app.use("/dramafren", dramafrenRouter);
 
 app.use(errorHandler);
 
