@@ -149,16 +149,36 @@ const dramafrenScraper = {
       lang: "en",
     });
 
-    const response = await fetch(dramafrenAjax, {
-      method: "POST",
-      headers: { ...HEADERS, "Content-Type": "application/x-www-form-urlencoded" },
-      body,
-    });
-
-    const answer = (await response.json()) as {
+    type PlaylistAnswer = {
       success?: boolean;
       data?: { episodes?: Array<{ id?: string; name?: string; sources?: Record<string, string> }> };
     };
+
+    let answer: PlaylistAnswer | null = null;
+
+    // The site says no when it is asked too often in a short time, so
+    // the question is asked again - and the pause between the tries
+    // grows, because the wall in front of the site is a wall that
+    // counts.
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      if (attempt > 0) {
+        await new Promise((resolve) => setTimeout(resolve, 1200 * attempt));
+      }
+
+      try {
+        const response = await fetch(dramafrenAjax, {
+          method: "POST",
+          headers: { ...HEADERS, "Content-Type": "application/x-www-form-urlencoded" },
+          body,
+        });
+
+        answer = (await response.json()) as PlaylistAnswer;
+      } catch {
+        answer = null;
+      }
+
+      if (answer?.success) break;
+    }
 
     if (!answer?.success) {
       throw new Error("the site did not give the episodes of the drama");

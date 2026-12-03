@@ -8,10 +8,10 @@ import errorinCuy from "@helpers/errorinCuy.js";
 /**
  * How many episodes are read for a drama.
  *
- * A drama of the site is short - a handful of episodes - so the whole
- * of it is read.
+ * A drama of the site runs long - ninety episodes and more - and the
+ * reader is here to watch it to the end, so the whole of it is read.
  */
-const EPISODE_LIMIT = 60;
+const EPISODE_LIMIT = 200;
 
 const dramafrenController = {
   async getRoot(req: Request, res: Response, next: NextFunction) {
