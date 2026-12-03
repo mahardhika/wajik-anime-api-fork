@@ -266,6 +266,14 @@ const atsuScraper = {
    * chapters already seen are left out by their id.
    */
   async allChapters(mangaId: string): Promise<IAtsuChapter[]> {
+    // The site has a door of its own that carries every chapter of a
+    // book in one answer - and one question is one question, and the
+    // site counts them. So that door is asked first, and the walk over
+    // the pages is only the way out when it stays shut.
+    const whole = await this.allChaptersAtOnce(mangaId);
+
+    if (whole.length) return whole;
+
     const out: IAtsuChapter[] = [];
     const seen = new Set<string>();
 
@@ -296,6 +304,32 @@ const atsuScraper = {
     }
 
     return out;
+  },
+
+  /**
+   * Every chapter of a book, in one answer.
+   *
+   * The site has a door for it - and when it is open, the whole list
+   * comes in one question instead of one question per page of fifty.
+   *
+   * @param {string} mangaId
+   * @returns {Promise<IAtsuChapter[]>}
+   */
+  async allChaptersAtOnce(mangaId: string): Promise<IAtsuChapter[]> {
+    const params = new URLSearchParams({ mangaId });
+
+    try {
+      const answer = await this.ask<IAtsuChapters>(
+        `/api/manga/allChapters?${params}`,
+      );
+
+      const chapters = answer?.chapters ?? [];
+
+      return chapters.filter((chapter) => Boolean(chapter?.id));
+    } catch {
+      // The door is shut - the pages are walked instead.
+      return [];
+    }
   },
 
   /** The pages of one chapter. */
