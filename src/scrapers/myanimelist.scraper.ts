@@ -64,6 +64,9 @@ const cache = new Map<string, { at: number; value: MalSearch }>();
 /** The genres that were asked for, and the answer that was given. */
 const genreCache = new Map<number, { at: number; value: string[] }>();
 
+/** The countries that were asked for, and the answer that was given. */
+const countryCache = new Map<number, { at: number; value: string | null }>();
+
 export interface MalRow {
   id: number;
   title: string;
@@ -153,6 +156,60 @@ function parseAnimePage(html: string, url: string): MalRow | null {
     score: /^\d{1,2}\.\d{1,2}$/.test(mark) ? Number(mark) : null,
     ...(genres.length ? { genres } : {}),
   };
+}
+
+/**
+ * The country the title is made in.
+ *
+ * The reference writes the name of the original title under the name
+ * of its language - "Japanese:", "Chinese:", "Korean:" - and that is
+ * the country the title comes from.
+ *
+ * @param {string} html
+ * @returns {string | null}
+ */
+function parseCountry(html: string): string | null {
+  const match = html.match(
+    /<span class="dark_text">\s*(Japanese|Chinese|Korean):\s*<\/span>/i,
+  );
+
+  return match?.[1] ?? null;
+}
+
+/**
+ * The country of a title of the reference.
+ *
+ * The country is on the page of the title, and the page is asked for
+ * only once for a while.
+ *
+ * @param {number} malId
+ * @returns {Promise<string | null>}
+ */
+export async function countryOf(malId: number): Promise<string | null> {
+  if (!malId) return null;
+
+  const hit = countryCache.get(malId);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
+
+  const url = `${MAL_BASE}/anime/${malId}`;
+
+  let html = "";
+
+  try {
+    const answer = await fetchTextWithCurl(url, MAL_HEADERS);
+    if (answer.ok && answer.body) html = answer.body;
+    else {
+      const response = await fetchHtml(url, { headers: MAL_HEADERS });
+      if (response.ok) html = await response.text();
+    }
+  } catch {
+    return null;
+  }
+
+  const country = parseCountry(html) ?? null;
+  countryCache.set(malId, { at: Date.now(), value: country });
+
+  return country;
 }
 
 /**
@@ -380,6 +437,8 @@ export async function resolveKind(title: string): Promise<{
   score: number | null;
   /** The genres the reference gives the title. */
   genres: string[];
+  /** The country the title is made in. */
+  country: string | null;
   similarity: number;
 }> {
   const { rows } = await lookup(title);
@@ -393,6 +452,7 @@ export async function resolveKind(title: string): Promise<{
     malTitle: null,
     score: null,
     genres: [] as string[],
+    country: null as string | null,
     similarity: 0,
   };
 
@@ -425,6 +485,11 @@ export async function resolveKind(title: string): Promise<{
   // when the row does not have them yet.
   const genres = best.genres?.length ? best.genres : await genresOf(best.id);
 
+  // The country is on that same page: the reference writes the name of
+  // the language of the original title, and that language says where
+  // the title comes from.
+  const country = await countryOf(best.id);
+
   return {
     matched: true,
     kind: isMovie ? "movie" : "series",
@@ -434,6 +499,7 @@ export async function resolveKind(title: string): Promise<{
     malTitle: best.title,
     score: best.score ?? null,
     genres,
+    country,
     similarity: Number(bestScore.toFixed(3)),
   };
 }
