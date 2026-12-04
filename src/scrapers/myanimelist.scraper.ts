@@ -159,6 +159,48 @@ function parseAnimePage(html: string, url: string): MalRow | null {
 }
 
 /**
+ * The studios and the networks of a title.
+ *
+ * They are in the box of the title, under "Studios" and "Producers".
+ * A chinese animation is made by a chinese studio - Bilibili, Tencent
+ * Penguin Pictures, Haoliners, Sparkly Key Animation, Big Firebird
+ * and so on - and a japanese one is made by a japanese studio. The
+ * reference files chinese animation under a japanese name, so the
+ * studio is what says where the title comes from.
+ *
+ * @param {string} html
+ * @returns {string[]}
+ */
+function parseStudios(html: string): string[] {
+  const found: string[] = [];
+
+  for (const key of ["Studios", "Producers"]) {
+    const block = html.match(
+      new RegExp(`<span class="dark_text">${key}:</span>(.{0,800}?)</div>`, "s"),
+    );
+
+    if (!block) continue;
+
+    for (const anchor of (block[1] ?? "").matchAll(/>([^<]{2,45})<\/a>/g)) {
+      const name = (anchor[1] ?? "").trim();
+
+      if (name && name !== "add some" && !found.includes(name)) found.push(name);
+    }
+  }
+
+  return found;
+}
+
+/**
+ * The names that say the title is made in china.
+ *
+ * A studio, a network, or a producer of china - the animation of
+ * china is made by these, and the animation of japan is not.
+ */
+const CHINESE_NAMES =
+  /bilibili|tencent|haoliners|sparkly key|big firebird|b\.?cmay|cocover|wayayu|studio lan|line pix|webac|c-station|fengyu|coloroom|shanghai animation|iqiyi|youku|mango tv|wetv|youku tv|baidu|alibaba|jingdong|toutiao|acfun/i;
+
+/**
  * The country the title is made in.
  *
  * The reference writes the name of the original title under the name
@@ -206,7 +248,12 @@ export async function countryOf(malId: number): Promise<string | null> {
     return null;
   }
 
-  const country = parseCountry(html) ?? null;
+  // The studio says where the title comes from - and for a chinese
+  // animation the language of the title says nothing.
+  const studios = parseStudios(html);
+  const chinese = studios.some((name) => CHINESE_NAMES.test(name));
+
+  const country = chinese ? "Chinese" : (parseCountry(html) ?? null);
   countryCache.set(malId, { at: Date.now(), value: country });
 
   return country;
