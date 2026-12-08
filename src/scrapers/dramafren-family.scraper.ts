@@ -115,16 +115,23 @@ const scraper = {
     };
 
     // The card of the listing is not on the page of the drama, so the
-    // name is read from the page itself.
-    const title =
-      card.title && card.title !== id
-        ? card.title
-        : (root.querySelector("h1")?.text ||
-            root.querySelector('meta[property="og:title"]')?.getAttribute("content") ||
-            root.querySelector("title")?.text ||
-            id)
-          .replace(/\s+/g, " ")
-          .trim();
+    // name is read from the page itself. The title of the page carries
+    // the name of the drama and what the site says beside it ("- Full
+    // Episodes Free | GoodShort Player"), and only the name is kept.
+    const rawTitle =
+      root.querySelector("h1")?.text ||
+      root.querySelector('meta[property="og:title"]')?.getAttribute("content") ||
+      root.querySelector("title")?.text ||
+      "";
+
+    const head =
+      String(rawTitle)
+        .replace(/\s+/g, " ")
+        .split(/\s+[-|]\s+(?:Full Episodes|Watch|GoodShort|Dramabox|Dramawave)/i)[0] ?? "";
+
+    const cleaned = (head.split(" | ")[0] ?? head).trim();
+
+    const title = card.title && card.title !== id ? card.title : cleaned || id;
 
     const poster =
       card.poster ??
