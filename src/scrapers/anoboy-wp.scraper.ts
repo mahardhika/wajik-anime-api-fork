@@ -81,6 +81,19 @@ const anoboyWpScraper = {
   },
 
   /**
+   * The search of the site itself.
+   *
+   * The page the site shows for a search is filled by the browser, so
+   * the html carries no result - only a title. The api of the install
+   * answers the same question as json, and that is what is asked here.
+   */
+  async scrapeSearch(query: string, perPage = 20): Promise<WpSearchHit[]> {
+    const url = `${WP_BASE}/search?search=${encodeURIComponent(query)}&per_page=${perPage}&_fields=id,title,url`;
+
+    return anoboyWpScraper.request<WpSearchHit[]>(url);
+  },
+
+  /**
    * The json of a url, or an empty list when it is not there.
    *
    * The api answers with an error page when a list is empty, and a
@@ -108,6 +121,13 @@ export interface WpCategory {
   parent: number;
   /** The text the site writes about the series. */
   description?: string;
+}
+
+export interface WpSearchHit {
+  id: number;
+  /** The api answers a string here; the post endpoints answer an object. */
+  title: string | { rendered: string };
+  url: string;
 }
 
 export interface WpPost {

@@ -199,6 +199,59 @@ const anoboyController = {
    */
   async getSeriesList(req: Request, res: Response, next: NextFunction) {
     try {
+      // A search of the site. The page the site shows for one is filled
+      // by the browser and carries no result, so the api of the install
+      // is asked instead, and its hits are put in the shape the listing
+      // of the source uses - one entry per series, one per film.
+      const query = String(req.query.q ?? "").trim();
+
+      if (query) {
+        const hits = await anoboyWpScraper.scrapeSearch(query, 20);
+
+        const seriesList = hits
+          .map((hit) => {
+            const url = String(hit.url ?? "");
+            let path = url;
+
+            try {
+              path = new URL(url).pathname;
+            } catch {
+              /* the site always answers with a full address */
+            }
+
+            path = path.endsWith("/") ? path : `${path}/`;
+
+            return {
+              // The api answers the title as a plain string here, and
+              // as an object on the post endpoints - both are read.
+              title: String(
+                typeof hit.title === "string"
+                  ? hit.title
+                  : hit.title?.rendered ?? "",
+              ).replace(/<[^>]+>/g, "")
+                .trim(),
+              seriesPath: path,
+              poster: null,
+              kind: path.includes("/anime-movie/") ? "movie" : "series",
+            };
+          })
+          .filter((card) => card.title && card.seriesPath);
+
+        // The site writes one post per episode, so a search is mostly
+        // episode posts. The series are the ones without that word, and
+        // they are what a reader means by a title - unless there is no
+        // series at all, in which case the episodes are still worth
+        // showing rather than an empty answer.
+        const seriesCards = seriesList.filter((card) => !/\bepisode\b/i.test(card.title));
+        const picked = seriesCards.length ? seriesCards : seriesList;
+
+        res.json(
+          setPayload(res, { data: { seriesList: picked.slice(0, 20), page: 1, query } }),
+        );
+
+        return;
+      }
+
       const [scheduleDocument, movieDocument, moviePosts] = await Promise.all([
         anoboyScraper.scrapeDOM("/", baseUrl),
         anoboyScraper.scrapeDOM("/anime-movie/", baseUrl),
@@ -242,7 +295,12 @@ const anoboyController = {
   async getSeriesDetails(req: Request, res: Response, next: NextFunction) {
     try {
       // The path of the series page, as the schedule writes it.
-      const raw = String((req.params as Record<string, string>)[0] ?? "");
+      const params = req.params as unknown as Record<string, string | string[]>;
+      const raw = String(
+        params.splat ??
+          params[0] ??
+          [params.year, params.month, params.slug].filter(Boolean).join("/") ?? "",
+      );
       const seriesPath = `/${decodeURIComponent(raw).replace(/^\/+|\/+$/g, "")}/`;
 
       // The page of the series: it lists the episodes.
@@ -302,7 +360,12 @@ const anoboyController = {
   async getDetails(req: Request, res: Response, next: NextFunction) {
     try {
       // The wildcard holds the whole id, still encoded.
-      const raw = String((req.params as Record<string, string>)[0] ?? "");
+      const params = req.params as unknown as Record<string, string | string[]>;
+      const raw = String(
+        params.splat ??
+          params[0] ??
+          [params.year, params.month, params.slug].filter(Boolean).join("/") ?? "",
+      );
       const animeId = decodeURIComponent(raw).replace(/^\/+|\/+$/g, "");
       const pathname = postPath(animeId);
 
