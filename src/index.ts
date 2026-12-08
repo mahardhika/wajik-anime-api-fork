@@ -14,6 +14,11 @@ import atsuRouter from "@routes/atsu.routes.js";
 import myanimelistRouter from "@routes/myanimelist.routes.js";
 import readComicsOnlineRouter from "@routes/readcomicsonline.routes.js";
 import dramafrenRouter from "@routes/dramafren.routes.js";
+import {
+  dramaboxRouter,
+  dramawaveRouter,
+  goodshortRouter,
+} from "@routes/dramafren-family.routes.js";
 import setPayload from "@helpers/setPayload.js";
 import cors from "cors";
 
@@ -95,6 +100,11 @@ app.use("/atsu", atsuRouter);
 app.use("/myanimelist", myanimelistRouter);
 app.use("/readcomicsonline", readComicsOnlineRouter);
 app.use("/dramafren", dramafrenRouter);
+// The three sisters of dramafren: the same application behind the
+// same gate, three shapes of their own.
+app.use("/dramawave", dramawaveRouter);
+app.use("/dramabox", dramaboxRouter);
+app.use("/goodshort", goodshortRouter);
 
 app.use(errorHandler);
 
