@@ -206,7 +206,7 @@ const anoboyController = {
       const query = String(req.query.q ?? "").trim();
 
       if (query) {
-        const hits = await anoboyWpScraper.scrapeSearch(query, 20);
+        const hits = await anoboyWpScraper.scrapeSearch(query, 100);
 
         const seriesList = hits
           .map((hit) => {
@@ -242,8 +242,18 @@ const anoboyController = {
         // they are what a reader means by a title - unless there is no
         // series at all, in which case the episodes are still worth
         // showing rather than an empty answer.
-        const seriesCards = seriesList.filter((card) => !/\bepisode\b/i.test(card.title));
-        const picked = seriesCards.length ? seriesCards : seriesList;
+        // A post whose address ends in "-download" is the download
+        // copy, not the series this site streams - it has no episode
+        // page to pull from, so it is not an answer to a request.
+        const isEpisode = (card: { title: string; seriesPath: string }) =>
+          /\bepisode\b/i.test(card.title) || /-episode-\d/i.test(card.seriesPath);
+        // The download copy and the episodes are not what a reader
+        // means by a title, and the download copy has no episode page
+        // to pull from, so both are left out.
+        const seriesCards = seriesList.filter(
+          (card) => !isEpisode(card) && !/-download\/?$/i.test(card.seriesPath),
+        );
+        const picked = (seriesCards.length ? seriesCards : seriesList).slice(0, 20);
 
         res.json(
           setPayload(res, { data: { seriesList: picked.slice(0, 20), page: 1, query } }),
